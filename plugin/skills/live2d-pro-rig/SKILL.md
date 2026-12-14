@@ -1,0 +1,46 @@
+---
+name: live2d-pro-rig
+description: "Build a new Live2D Cubism VTuber rig, repair .cmo3 models or review a .model3.json delivery. Use for PSD separation, off-angle likeness, eye pops, lost smiles at oblique angles, drifting lips, hair and clothing physics, expressive acting, editor API pose checks or runtime export regressions. Live2D 원화 분리·리깅·표정 연기·시선·물리·독립 검수."
+---
+
+# Direct a character through a shot
+
+Before changing anything, identify the requested mode (advice, diagnosis, production or review), intended shot, target player, selected artwork, strongest prior take and last hand-edited model. These can be different assets. Freeze their identities. Recover holds and rejected changes from the project before resuming. A question about a paused run leaves it paused.
+
+## Enter where the problem first appears
+
+Load only the relevant rows. A narrow repair can start at its symptom. Skip notebook, guide, editor connection and export work unless the decision needs them.
+
+| Trigger | Read | Decision to make |
+|---|---|---|
+| New character, restart, expensive reroute or conflicting preferences | [Direction](references/direction.md) | Which visual qualities must survive, and which single change could help? |
+| Separation, missing paint, holes, clipping, attachment or mesh defects | [Artwork](references/artwork.md) | Can the separated neutral alternate with the original without a visible jump? |
+| Flat or widened head, lost identity at obliques, 3D guide | [Volume](references/volume.md) | Which plane or occlusion changes, and does the correction survive a withheld angle? |
+| Smile disappears during a turn | [Face](references/face.md#recover-a-lost-smile) → [Runtime](references/runtime.md) if readback changes or only the host loses the smile | Separate an override, silhouette loss, drawing occlusion and cheek cancellation. |
+| Sliding features, eyelid jump, gaze, lip sync, double teeth | [Face](references/face.md) | Separate head transport, local perspective and acting freedom. |
+| Hair, bow, sleeves, hands or props | [Contact and dynamics](references/dynamics.md) | Does the attachment hold with physics disabled? |
+| Same expression in every take, rigid gestures or abrupt interruption | [Acting](references/acting.md) | Can the same words carry two different intentions? |
+| Editor pose readback, trace, frame glitch or skin-relative slip | [Paired tests](references/paired-tests.md) | Did the jump begin in the input, shape, interpolation or playback? |
+| Motion conflicts, export loss, VTube Studio or host differences | [Runtime](references/runtime.md) | Which writer owns the axis before, during and after an override? |
+| Candidate comparison, revision request or release | [Review](references/review.md) | What changed, at which view, and did a protected quality regress? |
+| Source conflict, technique research or optional NotebookLM use | [Evidence](references/evidence.md) | Which observed mechanism changes the next test? |
+
+## Keep direction separate from acceptance
+
+For non-speaking characters use the [silent performance substitution](references/acting.md#silent-performance-substitution) wherever a speech check appears, including agent handoffs. Do not invent phonemes or grade a missing voice.
+
+**First build**
+1. Read Direction and register the selected artwork even when there is no previous model. Agree on a separate unseen view for testing. A front-only brief allows exploration. Hold adoption until an independent angle reference exists.
+2. Read Artwork to reassemble neutral and expose hidden fill. Use Volume for the weakest turn. Compare both pairs (master vs neutral, reserved view vs matched output) without disclosing which is newer.
+3. The coordinator obtains separate aesthetic and identity findings before scaling motion. A maker can diagnose a failure but cannot clear it. For managed work use the [visual stage](../../CONTROL.md#review-sequence). For unmanaged work explicitly record whose judgment is missing.
+4. Read Acting and Review. Use the same line or silent event with opposing intentions. Interrupt it. Open Runtime for the actual host test. An attractive isolated pose never clears the performance or release stage.
+
+When assigning a specialist, use the [role handoffs](../../ROLES.md) to supply only the relevant evidence. When planning a managed advance, **read the plugin's [control procedure](../../CONTROL.md) first**. Follow its actual stage requirements and refusal path. The producer supplies candidates. A separate reviewer can withhold adoption for lost appeal even after every technical check passes. Record unavailable reviewers as missing. A standalone copy without the controller can diagnose or prepare review material. Leave managed advancement pending.
+
+## Never trade away the performance
+
+- Never transfer a face wholesale to fix a faint lip. Test the stroke alone while holding volume and light fixed.
+- Never hide a detached mouth by locking its local acting axes. Retest the held turn under speech or a silent smile and gaze change.
+- Never equate tiny adjacent steps with likeness. A far iris can smoothly compress to a stripe.
+- Never let a passing contact sheet stand in for playback. Report the frames, intervals and actual playback conditions inspected.
+- Never let a newer export replace the strongest take by default. A tie preserves the incumbent.

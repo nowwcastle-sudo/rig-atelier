@@ -1,0 +1,4 @@
+interface:
+  display_name: "Live2D character direction and rigging"
+  short_description: "Preserve likeness and acting through Cubism rig changes"
+  default_prompt: "Use $live2d-pro-rig to isolate the first visual break in a Cubism portrait and plan a matched test against the strongest prior take."

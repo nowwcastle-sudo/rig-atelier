@@ -1,0 +1,34 @@
+# Acting and recovery
+
+## Silent performance substitution
+
+For a non-speaking character, substitute one repeatable event for every dialogue cue below and in related procedures. For example, notice the same approaching person with relief, then suspicion. Keep stimulus, framing and duration matched. Pause mid-reaction with a half blink. Redirect gaze unexpectedly while cheek lift and mouth-corner pressure remain active. Compare interruption and release against the same turn without the redirect. A blank reset or frozen mouth is a failure even if no audio exists. Do not test visemes on a silent design.
+
+## Matched performances
+
+Pick a recognizable intention with a plausible opposite. Keep the same character, framing, words, lighting, movement range and audio timing for the first comparison. A private shot card should state the audience size, attention target, prior emotion, trigger, held expression, release and what can interrupt it. For silent characters use the same physical event twice.
+
+## One line, two readings
+
+A six-second example follows. Adapt the beats to the performance. Use the line “Were you looking at me?” once playfully and once with hurt. Hide preset labels, soundtrack, tears and decorative effects on the first read. A fresh viewer describes what happened and where attention moved before seeing the intended readings.
+
+| Beat | Playful intention | Hurt intention | Failure worth inspecting |
+|---|---|---|---|
+| 0–0.8 s, listening | Relaxed eyelids, lips resting, shoulders loose | A held breath and faint pressure in the lower lip | Idle already cycles through a complete smile |
+| 0.8–1.5 s, noticing | Eyes acquire the partner, head follows | Glance touches the partner, then escapes | Head catches up and gaze overshoots the target |
+| 1.5–2.2 s, deciding | Pause, one corner begins to lift | Brow draws in subtly, chin withdraws | Expression appears in one switch or pupils travel with the brow |
+| 2.2–4.1 s, speaking | Light head tilt and speech under a held smile | Lips still shape the words during a restrained shrug | Every syllable bobs the head or teeth remain through closure |
+| 4.1–5.1 s, reaction | The cheeks catch up with the smile | Gaze lingers away after the mouth seals | Eyes, mouth and shoulders release on the same beat |
+| 5.1–6 s, recovery | Return to the partner, hair tips settle | A late look back, small unresolved tension | Every parameter snaps to rest before another line |
+
+Hold a readable thought mid-beat. Freeze a smile during a first syllable and a near-closed eye during listening. If the mouth and brow tell two unrelated stories, draw the intended whole face once, then correct the interacting controls. Preserve the live capacity to blink and speak underneath.
+
+## Build response range by contrast
+
+Pair emotions likely to collapse into each other. Compare suspicion and concentration through brow pressure and gaze duration. Compare sulking and disappointment through lip compression and return timing. Compare anger and irritation through stillness before action and the speed of release. Compare warmth and embarrassment through willingness to meet the gaze. Start with subtle readings. Large accents add value only after quiet dialogue reads.
+
+For body acting, shift weight through the shoulder line and base of the neck. Test a lean toward the listener, a slight retreat and a held sideways glance. A deliberate hand gesture can change the reading of the same smile. First prove its wrist and cheek contact through an interruption. Avoid choreographing every breath with the same head tilt.
+
+## Interrupt the performance
+
+On a silent design use the nonverbal substitution above during the hold and release. For a speaking character, test muted, speaking and interrupted versions. Enter a greeting midway through the line, cancel speech on an open vowel, redirect attention and release a wink during the new input. Confirm that live targets recover without erasing the residual mood. For the final comparison preserve continuous ordinary conversation and quiet waiting alongside selected highlights. A staged loop cannot establish readiness for unscripted input.

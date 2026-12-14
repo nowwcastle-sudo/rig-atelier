@@ -1,0 +1,44 @@
+# Rig Atelier
+
+An independent production toolkit for Live2D Cubism characters. A coordinator routes one shot to the specialists it needs. Makers work on copies. Reviewers judge actual views, acting and recovery before a release officer signs a final evidence packet.
+
+**Start with the [skill](../plugin/skills/live2d-pro-rig/SKILL.md)** · [20 roles](../plugin/ROLES.md) · [Review controller](../plugin/CONTROL.md) · [Glossary](../GLOSSARY.md)
+
+## Try a small repair
+
+Ask for a bounded diagnosis, for example:
+
+> The mouth drifts on a three-quarter turn. Compare the head-only, speech-only and combined cases. Keep the strongest existing smile. Give me the first failing pose, one reversible intervention and the held-out test. Do not edit anything yet.
+
+For a new model, begin with an approved drawing, an independent angle and the intended viewing size. Preserve the strongest prior take when available. Try the same line with two different intentions, or one silent event with different reactions. Check the interruption and return before multiplying expressions. The skill includes the procedures, optional local analyzers and an opt-in NotebookLM research workflow.
+
+## Install
+
+Clone this repository and open its root. The plugin lives in `plugin/`. For Codex, register the local marketplace and install the skill:
+
+~~~sh
+codex plugin marketplace add .
+codex plugin add rig-atelier@rig-atelier-market
+~~~
+
+For Claude Code, try `claude --plugin-dir ./plugin` for a session or install from the repository root:
+
+~~~sh
+claude plugin marketplace add ./
+claude plugin install rig-atelier@rig-atelier-market
+~~~
+
+Restart or reload your host after installation. Confirm the skill and selected role are available before assigning work. Claude Code can discover native agent definitions. On other hosts, use the role instructions through your host's delegation mechanism. A role file alone does not start another agent. For a plain skill reader, open the plugin folder and follow the relative links. Keep all files together.
+
+## What runs
+
+- The skill and roles work as local instructions. They do not ship an editor, art, model weights, commercial references, agent subscriptions or a connected notebook.
+- The five helpers in [scripts](../plugin/skills/live2d-pro-rig/scripts) handle model reference checks, pose planning, temporary Editor parameter probes, motion traces and paired sweeps. Editor probes need a running editor with permission and a compatible Python websockets client. The remaining helpers work offline.
+- The optional controller takes snapshots and locks decisions to file hashes. Local reviews need no keys. The release step verifies one authorized OpenSSH signature on the packet covering the frozen assets and recorded findings. This is an internal approval, never an upload command.
+- Use Python 3.12+, FFmpeg and OpenSSH for the full test suite. No paid tool or account is needed. The tests use synthetic files and throwaway keys. Run `python -B -m unittest discover -s tests -v` from the repository root.
+
+## Boundaries
+
+Roles and local IDs cannot prove separate human identities. Keep evidence and the coordinator's vault private, use fresh review contexts, and authenticate the officer's public key independently. Reviewers may withhold a verdict for missing playback. A passing suite does not certify illustration quality, tracking or a particular host.
+
+MIT covers the original code and documentation in this repository. Artwork, model data and third-party products are excluded. Rig Atelier is independent of Live2D Inc.

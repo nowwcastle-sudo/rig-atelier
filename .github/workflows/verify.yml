@@ -1,0 +1,19 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install media decoder and signature tools
+        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg openssh-client
+      - name: Validate the bundle and synthetic review paths
+        run: python -B -m unittest discover -s tests -v

@@ -1,0 +1,13 @@
+{
+  "name": "rig-atelier-market",
+  "plugins": [
+    {
+      "name": "rig-atelier",
+      "source": {
+        "source": "local",
+        "path": "./plugin"
+      },
+      "version": "0.1.0"
+    }
+  ]
+}

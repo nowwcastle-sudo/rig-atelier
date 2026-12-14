@@ -1,0 +1,30 @@
+# Audit the player as a separate system
+
+## Assign control ownership
+
+For each visible action trace the target ID through input mapping, curves, expression blend mode, automatic groups, physics and final value. Record its rest value, range, current owner, temporary owner and release condition. The same control may participate in multiple effects. An overlap needs a behavioral test.
+
+| Symptom | Discriminating sequence | First repair |
+|---|---|---|
+| Mouth freezes in a greeting | Speak, enter the greeting, change vowel, exit it and keep speaking. Repeat in reverse activation order. | Inspect the greeting curves for a sustained mouth opening. Preserve the original cinematic clip and make a separate live variant with only intended ownership. |
+| Wink disables later blinking | Activate wink and smile, release each separately, test a bilateral blink. | Isolate the relevant overwrite entry. Keep intentional one-eye control only for its declared interval. |
+| Lip stays open after input loss | Drop input midway through an open vowel. Observe the current value, idle, first returning sample and release. | Compare hold versus return behavior on a test profile. Close the mouth when speech is canceled while preserving expression. |
+| Jaw pumps with every syllable | Replay the same quiet onset, closure and long vowel with amplitude, authored visemes and body movement isolated. | Route lip opening through one owner and avoid adding jaw drive twice. |
+| Only the player shows gaps or stale motion | Match viewport, background, tracking values and simulation timing. Compare the exact loaded assets against the editor export. | Check stale runtime files, host-only mappings, unsupported blend modes, atlas sampling and clipping order before revising keyforms. |
+
+## Inspect a clean export
+
+Reopen a saved edit copy and export into an empty staging directory. Keep the strongest runtime and the user's launch profile untouched. Inspect the actual model descriptor and all referenced textures, binary model, display information, physics, expressions, motions, sounds and referenced auxiliary assets. Confirm the target player supports the chosen export settings.
+
+With Python 3.10+ from this skill directory, use `python -B scripts/audit_model.py staged/avatar.model3.json --before protected/avatar.model3.json` for a matched folder audit. Omit `--before` for a new model. Include `--no-vts` only when the same-stem VTube Studio profile is outside scope. Some diagnostics are Korean. Use trusted local folders, including any adjacent profile, with package-relative references.
+
+- A nonzero exit may mean the baseline is invalid. Inspect both error lists. File signatures and PNG dimensions cannot establish successful decoding or visual quality.
+- Compare declared motions and expressions even when a host hotkey still reaches a removed file. Inspect changes to fades, profile availability, group membership, hashes, texture sizes and output IDs. Check renames against the active player configuration.
+- Join automatic blink and lip-sync group IDs with motion curves, even when there is no host profile. The audit's writer list does not prove all automatic groups are active. Check manual mappings in the player.
+- A physics output feeding an earlier group can produce delayed updates. Compare producer order with a known input trace. Shared inputs with independent outputs alone do not prove interference.
+
+## Prove parity
+
+Load the staged package in the requested host. Confirm its path or revision. Replay the same eye, mouth, diagonal, gesture and recovery inputs with idle off, then on. Repeat a long hold and abrupt reversal under the expected workload. Check the live picture as well as the frame capture. A normal capture with a stuttering player calls for a scheduling or presentation check. A frame jump visible in the actual source parameter trace calls for an input check.
+
+Keep the editable project, artwork and runtime bundle separate. State which environment, inputs and intervals were observed. Synthetic inputs validate mapping and transitions only. Do not claim camera calibration, microphone response or tracking latency from them.
