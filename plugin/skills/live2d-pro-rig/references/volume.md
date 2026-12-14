@@ -31,6 +31,8 @@ Distinguish a transparent hole, a flat drawing and a split that appears only in 
 
 Trace the parting over the temple, above the ear, around the occiput and into the gathering point or nape. At each view mark the nearer edge, the paint newly exposed under it and which lock hides it on return. Compare the projected attachment in scalp, ear and rear-hair parent spaces. A seam can look hollow while fully opaque. Repair shared attachment and draw the missing transition before adding more occluders. Preserve intentional gaps between free tips. Let the skull silhouette change independently of cheek width.
 
+If the crown reads as two caps, compare the outer silhouette with the painted boundary inside it. Follow both arcs from the part toward the ear. A second crest in silhouette calls for a shared volume or a revised contour. A single silhouette split by an interior highlight calls for a change in the paint or mask. Check at the normal viewing size with each accent off before changing the fringe, then recheck the far lash.
+
 For a guide-assisted change, record a specific projected observation, the resulting change in the drawing or keyform and its visible effect against the unmodified take. Check the opposite side and an intermediate angle. Preserve the strongest exterior if only an internal surface needs repair. A successful projection can still make a poor drawing.
 
 Hold yaw constant and vary pitch, then reverse the test. Compare jaw silhouette alone, a cast shadow on the neck, and the visible underside when the chin lifts. A second chin line, sliding bright wedge or invented fullness is grounds to simplify. At deep yaw check the far lid, nose contour, lip corners and chin as one turned face. Keep their ability to blink and act.
