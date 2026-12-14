@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -26,8 +27,19 @@ FINAL = ("technical-qa", "release-auditor")
 ROLES = VISUAL + ACTING + FINAL
 STAGES = ("visual", "performance", "release")
 NAMESPACE = "live2d-review-v1"
-RECEIPT_FORMAT = "all-coded-locators"
+RECEIPT_FORMAT = "locked-first-reads"
 NOTES = ("locator", "observation", "preserved", "regression", "recommendation")
+CHECKS = {
+    "visual": ("silhouette_appeal", "intermediate_turn", "identity", "visible_handoff"),
+    "performance": ("interruption_recovery", "unintended_jumps", "character_intent"),
+}
+CHECK_LABELS = re.compile("|".join(name.replace("_", r"[\s_-]+")
+                                   for group in CHECKS.values() for name in group))
+GROUPS = {
+    "visual": {"front": ("control.png", "candidate.png"),
+               "angle": ("held-control.png", "held-out.png"), "turn": ("turn.png",)},
+    "performance": {"take": ("take-a.mp4", "take-b.mp4", "return.mp4")},
+}
 
 
 def require(condition, reason):
@@ -188,6 +200,10 @@ def verify_evidence(bundle, stage):
         require(stills[a][0] == stills[b][0], "mismatched comparison dimensions")
     require(stills["control"][1] != stills["held-control"][1] and
             stills["candidate"][1] != stills["held-out"][1], "duplicate held-out view")
+    dimensions, turn = media(bundle / "turn.png")
+    require(turn not in {image[1] for image in stills.values()}, "duplicate turn sheet")
+    require(max(int.from_bytes(dimensions[:4]), int.from_bytes(dimensions[4:])) >= 3,
+            "turn sheet cannot contain three steps")
     if stage != "visual":
         mode = read(bundle / "performance.json").get("mode")
         require(mode in ("spoken", "silent"), "specify spoken or silent performance")
@@ -270,11 +286,9 @@ def blind_map(folder, stage):
     for role in required(stage):
         if role in FINAL:
             continue
-        groups = ([("front", ["control.png", "candidate.png"]),
-                   ("angle", ["held-control.png", "held-out.png"])] if role in VISUAL else
-                  [("take", ["take-a.mp4", "take-b.mp4", "return.mp4"])])
         coding = {}
-        for label, names in groups:
+        for label, sources in GROUPS[stage].items():
+            names = list(sources)
             secrets.SystemRandom().shuffle(names)
             for name in names:
                 code = label + "-" + secrets.token_hex(6) + Path(name).suffix
@@ -288,17 +302,16 @@ def validate_views(job, folder):
     require(set(job["views"]) == expect, "missing or unexpected blind role")
     files = manifest(folder)
     for role, coding in job["views"].items():
-        names = ({"control.png", "candidate.png", "held-control.png", "held-out.png"}
-                 if role in VISUAL else {"take-a.mp4", "take-b.mp4", "return.mp4"})
+        names = {name: group for group, sources in GROUPS[job["stage"]].items()
+                 for name in sources}
         require(len(coding) == len(names), "incomplete view")
         for alias, entry in coding.items():
             name = entry["source"]
             require(name in names and files.get(name) == entry["sha256"],
                     "incorrect view binding")
-            prefix = "angle" if name.startswith("held-") else "take" if name.endswith("mp4") else "front"
+            prefix = names.pop(name)
             require(re.fullmatch(prefix + r"-[0-9a-f]{12}" + re.escape(Path(name).suffix), alias),
                     "invalid alias")
-            names.remove(name)
 
 
 def materialize(folder, dest, coding):
@@ -313,12 +326,11 @@ def materialize(folder, dest, coding):
 
 
 def copy_views(folder, dest, coding):
+    allowed = {name for groups in GROUPS.values() for sources in groups.values() for name in sources}
     for code, record in sorted(coding.items()):
-        require(re.fullmatch(r"(front|angle|take)-[0-9a-f]{12}\.(png|mp4)", code),
+        require(re.fullmatch(r"(front|angle|turn|take)-[0-9a-f]{12}\.(png|mp4)", code),
                 "unexpected media alias")
-        require(record["source"] in {"control.png", "candidate.png", "held-control.png",
-                                     "held-out.png", "take-a.mp4", "take-b.mp4", "return.mp4"},
-                "unexpected source name")
+        require(record["source"] in allowed, "unexpected source name")
         shutil.copyfile(folder / record["source"], dest / code)
     require(manifest(dest) == {k: v["sha256"] for k, v in coding.items()},
             "incomplete coded export")
@@ -332,8 +344,9 @@ def write_new(path, data, vault):
         stream.write(canonical(data) + b"\n")
 
 
-def template(job, role, policy):
+def template(job, role, policy, *, first=False):
     require(role in required(job["stage"]), "role not requested")
+    require(not first or role not in FINAL, "only coded roles have first reads")
     fields = {k: job[k] for k in ("project", "id", "stage", "bundle", "baseline", "brief")}
     fields.update(role=role, actor=policy["roles"][role])
     require("carried" in job and "views" in job, "missing carried evidence or coded views")
@@ -342,6 +355,10 @@ def template(job, role, policy):
         public = {k: v["sha256"] for k, v in job["views"][role].items()}
         fields = {k: fields[k] for k in ("project", "id", "stage", "role", "actor")}
         fields["view"] = digest(canonical(public))
+        if first:
+            return {k: fields[k] for k in ("role", "actor", "id", "view")}
+        require(role in job["first_reads"], "lock first read before second packet")
+        fields["first"] = job["first_reads"][role]["digest"]
     if role == "release-auditor":
         receipts = {**job["carried"], **job["receipts"]}
         require(all(r in receipts for r in ROLES[:-1]), "collect independent reviews first")
@@ -350,15 +367,101 @@ def template(job, role, policy):
 
 
 def extra_fields(role):
-    if role in ACTING:
-        return {"playback_mode": "unverified"}
+    if role in VISUAL + ACTING:
+        stage = "visual" if role in VISUAL else "performance"
+        extra = {"checks": dict.fromkeys(CHECKS[stage])}
+        if role in ACTING:
+            extra["playback_mode"] = "unverified"
+        return extra
     if role == "release-auditor":
         return {"incumbent_delta": "unknown"}
     return {}
 
 
+def cited_files(text):
+    tokens = re.split(r"""[\s,;:()\[\]{}'"`“”‘’]+""", text)
+    return {token.removesuffix(".") for token in tokens}
+
+
+def observation_words(note):
+    """Compare prose without file IDs, form labels, timecodes or common position tags."""
+    body = unicodedata.normalize("NFKC", note).casefold()
+    body = re.sub(r"(?:angle|front|turn|take)-[0-9a-f]{12}(?:\.(?:png|mp4))?", " ", body)
+    body = CHECK_LABELS.sub(" ", body)
+    body = re.sub(r"(?:\d{4}-\d\d-\d\d[t ]+)?\d{1,2}:\d\d(?:[:.,]\d+)*"
+                  r"\s*(?:z\b|utc\b|kst\b|gmt\b|[+-]\d\d:?\d\d)?", " ", body)
+    body = re.sub(r"\b(?:timestamp|timecode|time|location|locator|region|panel|step|cell|row|"
+                  r"col(?:umn)?|frames?|[fxytrc])\s*(?=[:=#\d])", " ", body)
+    body = re.sub(r"\d+\s*(?:프레임|번째|초|번|칸|행|열|ms\b|s\b|f\b)", " ", body)
+    return "".join(c for c in body if c.isalpha())
+
+
+def observations(values, coding, *, dimensions=None):
+    """Reject empty or recycled prose. Humans still judge what the reviewer saw."""
+    names = dimensions if dimensions is not None else coding
+    require(isinstance(values, dict) and set(values) == set(names),
+            "incorrect check dimensions" if dimensions else "cover every coded file in reads")
+    seen = set()
+    for key, note in values.items():
+        if note is None:
+            continue  # Explicitly unavailable. A veto can still be recorded.
+        require(usable(note), "missing observation or placeholder; use null for a gap")
+        if dimensions:
+            sources = {coding[code]["source"] for code in cited_files(note) if code in coding}
+            require(sources, "cite an issued filename in each check")
+            if key in ("intermediate_turn", "visible_handoff"):
+                require("turn.png" in sources, "cite the coded turn sheet")
+            if key == "interruption_recovery":
+                require("return.mp4" in sources, "cite the coded interruption clip")
+        words = observation_words(note)
+        require(len(words) >= 4 and words not in {
+            "pass", "unknown", "none", "null", "missing", "unseen", "unverified", "todo",
+            "good", "fine", "looksgood", "looksfine", "notseen", "notviewed", "확인불가",
+        }, "provide a specific observation or null")
+        require(words not in seen, "observations must be distinct")
+        seen.add(words)
+
+
+def validate_first(job, policy, data):
+    role = data["role"]
+    gate = template(job, role, policy, first=True)
+    require(set(data) == set(gate) | {"reads"}, "incorrect first read fields")
+    require(all(data[k] == v for k, v in gate.items()), "first read is for a different job or actor")
+    require(data["actor"] not in job["makers"], "maker cannot review")
+    observations(data["reads"], job["views"][role])
+
+
+def check_locks(job, policy):
+    locks = job.get("first_reads")
+    require(isinstance(locks, dict) and isinstance(job["views"], dict)
+            and locks.keys() <= job["views"].keys(),
+            "missing or unexpected first read records")
+    if job.get("outcome") == "advance":
+        roles = set(required(job["stage"]))
+        earlier = {role for step in STAGES[:STAGES.index(job["stage"])] for role in required(step)}
+        require(set(locks) == set(job["views"]) == roles - set(FINAL)
+                and set(job["receipts"]) == roles
+                and set(job["carried"]) == set(job["carried_first"]) == earlier,
+                "incomplete or unexpected advanced review records")
+    for role, lock in locks.items():
+        data = lock["data"]
+        require(lock["digest"] == digest(canonical(data)) and data["role"] == role
+                and usable(data["locked_at"]), "altered first read")
+        validate_first(job, policy, {k: v for k, v in data.items() if k != "locked_at"})
+    for role, receipt in job["receipts"].items():
+        raw = bytes.fromhex(receipt["raw"])
+        if role in job["views"]:
+            require(role in locks and parse(raw).get("first") ==
+                    locks[role]["digest"], "receipt does not match locked first read")
+        if job.get("outcome") == "advance":
+            report = validate_receipt(job, policy, raw)
+            require(report["role"] == role and report["verdict"] == "pass",
+                    "advanced history requires matching approvals")
+
+
 def validate_receipt(job, policy, raw):
     report = parse(raw)
+    require(report.get("id") == job["id"], "review is for a different job or actor")
     gate = template(job, report["role"], policy)
     require(set(report) == set(gate) | set(NOTES) | {"verdict"} | set(extra_fields(report["role"])), "incorrect report fields")
     require(all(report[k] == v for k, v in gate.items()), "review is for a different job or actor")
@@ -370,13 +473,21 @@ def validate_receipt(job, policy, raw):
         require(usable(report["regression"]), "missing reason for hold")
     require(report["verdict"] != "pass" or report["regression"] == "none",
             "pass with unresolved regression")
+    role = report["role"]
+    if role in job["views"]:
+        observations(report["checks"], job["views"][role], dimensions=CHECKS[job["stage"]])
     if report["verdict"] == "pass":
-        role = report["role"]
         if role in job["views"]:
-            tokens = re.split(r"""[\s,;:()\[\]{}'"`“”‘’]+""", report["locator"])
-            cited = {token.removesuffix(".") for token in tokens}
+            first = job["first_reads"][role]["data"]["reads"]
+            require(None not in first.values() and None not in report["checks"].values(),
+                    "incomplete first read or checks cannot pass")
+            cited = cited_files(report["locator"])
             require(job["views"][role].keys() <= cited, "cite every coded filename in the locator")
         if role in ACTING:
+            takes = {code for code, item in job["views"][role].items()
+                     if item["source"] in ("take-a.mp4", "take-b.mp4")}
+            require(takes <= cited_files(report["checks"]["character_intent"]),
+                    "cite both coded takes in character_intent")
             require(report["playback_mode"] in ("human-realtime", "verified-video-host"),
                     "normal-speed playback is unverified")
         if role == "release-auditor":
@@ -393,7 +504,7 @@ def check_brief(job):
 def legacy_submission(job):
     """Only known older briefs can be reissued. Signed history keeps its original bytes."""
     intent = job["intent"]
-    if "receipt_format" not in intent or intent["receipt_format"] == "exact-locator":
+    if "receipt_format" not in intent or intent["receipt_format"] in ("exact-locator", "all-coded-locators"):
         return True
     require(intent["receipt_format"] == RECEIPT_FORMAT, "unsupported receipt format")
     return False
@@ -418,13 +529,16 @@ def release_packet(state, job):
         packet["carried"] = digest(canonical(job["carried"]))
     if "views" in job:
         packet["views"] = digest(canonical(job["views"]))
+    if job["intent"].get("receipt_format") == RECEIPT_FORMAT:
+        require(set(job["carried_first"]) == set(VISUAL + ACTING), "missing first read digests")
+        packet["first"] = job["carried_first"]
     return packet
 
 
 SCOPES = {
-    "visual": (("control.png", "candidate.png", "held-control.png", "held-out.png"),
+    "visual": (tuple(name for names in GROUPS["visual"].values() for name in names),
                ("master", "camera", "crop", "lighting", "pose", "criteria")),
-    "performance": (("take-a.mp4", "take-b.mp4", "return.mp4"),
+    "performance": (GROUPS["performance"]["take"],
                     ("event", "playback", "timing", "inputs", "criteria")),
 }
 
@@ -448,7 +562,7 @@ def conditions(folder, stage, preserve):
 def carry(state, vault, stage, conditions_now):
     """No cross-cycle or cross-project reuse. Preserve provenance of each earlier verdict."""
     history = {item["id"]: item for item in state["history"]}
-    carried, reports, views = {}, {}, {}
+    carried, reports, views, first_reads = {}, {}, {}, {}
     for key in STAGES[:STAGES.index(stage)]:
         prev = history.get(state.get("cycle", {}).get(key))
         require(prev and prev["outcome"] == "advance" and prev["stage"] == key
@@ -458,19 +572,26 @@ def carry(state, vault, stage, conditions_now):
         require(not legacy_submission(prev), "older " + key + " approval: restart visual")
         folder = check_object(vault, prev["bundle"])
         validate_views(prev, folder)
+        check_locks(prev, state["policy"])
         old = conditions(folder, key, prev["intent"]["preserve"])
-        require(old == prev["conditions"] and prev["carried"] == carried,
+        require(old == prev["conditions"] and prev["carried"] == carried
+                and prev["carried_first"] == first_digests(first_reads),
                 "invalid upstream chain")
         require(old[key] == conditions_now[key], key + " changed; restart " + key)
         for role in required(key):
             record = prev["receipts"][role]
             report = validate_receipt(prev, state["policy"], bytes.fromhex(record["raw"]))
             require(report["role"] == role and report["verdict"] == "pass", "lost prior approval")
+            first_reads[role] = prev["first_reads"][role]["data"]
             carried[role] = digest(canonical([prev["id"], prev["bundle"], prev["brief"],
-                                              old[key], record, prev["views"][role]]))
+                                              old[key], record, prev["views"][role], first_reads[role]]))
             reports[role] = report
         views.update(prev["views"])
-    return carried, reports, views
+    return carried, reports, views, first_reads
+
+
+def first_digests(reads):
+    return {role: digest(canonical(data)) for role, data in reads.items()}
 
 
 def check_history(vault, state):
@@ -478,12 +599,16 @@ def check_history(vault, state):
     tokens.update(entry["bundle"] for entry in state["history"])
     if state["job"]:
         check_brief(state["job"])
+        if state["job"]["intent"].get("receipt_format") == RECEIPT_FORMAT:
+            check_locks(state["job"], state["policy"])
         tokens.add(state["job"]["bundle"])
     for token in tokens:
         check_object(vault, token)
     incumbent = state["anchor"]
     for idx, job in enumerate(state["history"]):
         check_brief(job)
+        if job["intent"].get("receipt_format") == RECEIPT_FORMAT:
+            check_locks(job, state["policy"])
         require(job["baseline"] == incumbent, "broken incumbent lineage")
         if job["stage"] != "release" or job["outcome"] != "advance":
             continue
@@ -511,6 +636,7 @@ def summary(state):
         "pending": None if not job else {
             "stage": job["stage"], "id": job["id"], "bundle": job["bundle"],
             "carried_roles": sorted(job.get("carried", {})),
+            "first_locked": sorted(job.get("first_reads", {})),
             "brief": job["brief"], "missing": sorted(set(required(job["stage"])) -
                                                        set(job["receipts"])),
             "verdicts": {r: parse(bytes.fromhex(pair["raw"]))["verdict"]
@@ -578,10 +704,12 @@ def run(args, vault):
             method = " ".join(args.method.lower().split())
             require(state["repairs"].get(method, 0) < 2, "approach retired")
             token = freeze(args.files, vault)
+            rejections = 0
             for failed in state["history"]:
                 if failed["outcome"] == "reject" and failed["bundle"] == token:
+                    rejections += 1
                     original_method = failed["intent"]["method"]
-                    require(state["repairs"].get(original_method, 0) < 2,
+                    require(rejections < 2 and state["repairs"].get(original_method, 0) < 2,
                             "retired evidence cannot be relabeled")
             folder = check_object(vault, token)
             verify_evidence(folder, args.stage)
@@ -594,13 +722,14 @@ def run(args, vault):
             require(all(locked_files[name] == submitted[name] for name in ("control.png", "held-control.png")),
                     "original control was replaced")
             scopes = conditions(folder, args.stage, args.preserve)
-            carried, _, _ = carry(state, vault, args.stage, scopes)
+            carried, _, _, first_reads = carry(state, vault, args.stage, scopes)
             intent = dict(makers=sorted(makers), method=method, change=args.change,
                           preserve=args.preserve, limit=args.limit, receipt_format=RECEIPT_FORMAT)
             state["job"] = dict(project=state["project"], id=secrets.token_hex(16),
                                 stage=args.stage, bundle=token, baseline=state["best"],
                                 brief=digest(canonical(intent)), intent=intent, receipts={},
                                 makers=sorted(makers), initial=state["best"] == state["anchor"],
+                                first_reads={}, carried_first=first_digests(first_reads),
                                 views=blind_map(folder, args.stage), conditions=scopes, carried=carried)
         elif cmd == "restart":
             require(not job and usable(args.reason), "reject active submission before restarting")
@@ -636,11 +765,13 @@ def run(args, vault):
                 require("carried" in job and "views" in job, "missing carried evidence or coded views")
                 folder = check_object(vault, job["bundle"])
                 validate_views(job, folder)
+                check_locks(job, policy)
                 check_object(vault, job["baseline"])
                 require(state["best"] == job["baseline"], "baseline changed")
                 scopes = conditions(folder, job["stage"], job["intent"]["preserve"])
-                carried, earlier, views = carry(state, vault, job["stage"], scopes)
-                require(job["conditions"] == scopes and job["carried"] == carried,
+                carried, earlier, views, first_reads = carry(state, vault, job["stage"], scopes)
+                require(job["conditions"] == scopes and job["carried"] == carried
+                        and job["carried_first"] == first_digests(first_reads),
                         "carried evidence changed")
                 receipts = job["receipts"]
                 if cmd == "dossier":
@@ -652,19 +783,31 @@ def run(args, vault):
                     return dict(project=job["project"], submission=job["id"], scope=job["intent"],
                                 bundle=job["bundle"], files=manifest(folder), baseline=job["baseline"],
                                 mapping=views, reports={**earlier, **reports}, prior=final_packet["prior"],
+                                first_reads=first_reads,
                                 carried=carried, cycle=state["cycle"],
                                 history=[(v["id"], v["outcome"], v["bundle"]) for v in state["history"]])
                 if cmd == "packet":
-                    data = template(job, args.role, policy)
+                    data = template(job, args.role, policy, first=args.first)
+                    if args.first:
+                        require(args.role not in job["first_reads"], "first read already locked")
+                        data["reads"] = dict.fromkeys(job["views"][args.role], "")
                     if args.materialize:
                         view = Path(args.materialize).resolve()
                         if args.out:
                             require(not Path(args.out).resolve().is_relative_to(view),
                                     "keep the report outside the blind media folder")
                         materialize(folder, view, job["views"].get(args.role))
-                    data.update({k: "" for k in NOTES}, verdict="unknown", **extra_fields(args.role))
+                    if not args.first:
+                        data.update({k: "" for k in NOTES}, verdict="unknown", **extra_fields(args.role))
                     return data
-                if cmd == "review":
+                if cmd == "first":
+                    response = read(args.report)
+                    validate_first(job, policy, response)
+                    role = response["role"]
+                    require(role not in job["first_reads"], "immutable first read; reject and resubmit")
+                    data = dict(response, locked_at=now())
+                    job["first_reads"][role] = dict(data=data, digest=digest(canonical(data)))
+                elif cmd == "review":
                     raw = Path(args.report).read_bytes()
                     report = validate_receipt(job, policy, raw)
                     role = report["role"]
@@ -740,10 +883,11 @@ def cli():
         sub.add_argument("--" + flag, required=True)
     packet = subs.add_parser("packet")
     packet.add_argument("role", choices=ROLES)
+    packet.add_argument("--first", action="store_true")
     packet.add_argument("--materialize")
     packet.add_argument("--out")
-    review = subs.add_parser("review")
-    review.add_argument("report")
+    for name in ("first", "review"):
+        subs.add_parser(name).add_argument("report")
     args = p.parse_args()
     vault = args.vault.expanduser().resolve()
     if args.command == "init":

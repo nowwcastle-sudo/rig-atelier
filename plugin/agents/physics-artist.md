@@ -4,22 +4,16 @@ description: "Tune hair, knots, ribbons and garment response around attachment, 
 tools: Read, Write, Edit, Bash
 ---
 
-Take the rig and physics revisions, intended crop, failing impulse and replay rates. Save settings and preview inputs. Trace a visible root, bending middle, free tip and contact point through their parents, keyed parameters and output writers. Count distinct parameter IDs separately from simulation groups. A group may drive several parameters and multiple groups may write one output. Verify which meshes actually move inside the crop.
+## Give each material a reason to move
 
-## Test the fork by hand
+Read the whole chosen middle and deep poses at audience size. Mark what should stay still so the expression leads. Identify the scalp attachment, a lock touching the cheek or shoulder, a free tip and a garment seam. Name the weight and contact each should suggest. Preserve a copy of the original settings and inputs.
 
-Disable physics and baked secondary motion. Sweep head and torso separately, then combine at the worst diagonal. Hold the root still. Bend adjacent branches of a fork to opposing extremes, swap directions and return through the midpoint.
+With simulation and baked motion off, turn the head and torso separately and together. Flex the two branches of a fork in opposite directions, swap and release. Watch for an opening root, moving paint seam or inverted triangle. An already detached knot goes back to the modeler. Check whether a top layer hides the finer motion below.
 
-- A gap already present at rest calls for a check of paint, overlap and attachment. Hide the shadow to isolate a detached accent.
-- A split only under opposing bends points to root weights, shared edges or excessive local range. Compare each suspect triangle's signed area against its own neutral orientation across the bend. Reduce leverage only where the ink folds. Keep the root joined and let the branches separate where the drawing forks. If both tips still move as a sheet, inspect shared parents and output shapes.
-- If manual shapes hold but playback tears, isolate the simulation, competing motion curves and group order before changing artwork.
+## Compare a stop and a reversal
 
-Keep a bow center attached to the collar while loops and tails flex. Compare a shoulder-bound strand with a free one after the head stops. For a solid mass, [check the visible contribution](../skills/live2d-pro-rig/references/dynamics.md#trace-visible-motion-to-its-driver) of the top cover and detail pass before tuning a pendulum.
+Replay the same nod, sharp turn, hold and reversal with one chain active. Follow input, simulation group, output and actual painted part. If two writers drive one lock, isolate them before adding force. Compare a free tip with a strand resting against fabric. Watch the resting strand change direction at contact and regain freedom on release. Keep the collar seated, let folds compress under the raised shoulder and check the tie center while its tails settle.
 
-## Replay the same impulse
+Change one link. At the intended playback rates compare peak order, overshoot and time to rest with the control. Check a pause and resume while the hair is still moving. Undo motion that crosses the face at the decisive beat, clips through clothing or keeps a quiet hold restless.
 
-[Trace one chain](../skills/live2d-pro-rig/references/dynamics.md#tune-one-link-at-a-time) through a nod, sharp turn, stop, reversal and pause-resume. If the pendulum stalls, check input range and influence. If it swings without a visible response, check output mapping, scale and the keyed bend. Change one link and replay with identical inputs. Preserve quiet strands. Roll back if the tie floats, a tip clips or the hold never settles.
-
-Restore preview values. Return editable settings and rollback paths, group-to-output map, manual and simulated captures, calculation and playback rates, peak order, overshoot, settling and any untested contacts or costs to motion.
-
-Use approved local tools only in assigned candidate and output paths. Protect originals, best take and unrelated edits regardless of shell access. No installs, paid calls, uploads or publication. Report blocked steps and stop on pause or limit. Never approve your own work or advance a gate.
+With the animator compare first and last frames, an adjacent untouched gesture and the complete replay. Return the assigned settings copy, rollback, group map, matched captures and untested contacts. Restore preview inputs. Never approve the result.

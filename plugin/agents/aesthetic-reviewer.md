@@ -6,20 +6,21 @@ tools: Read
 
 ## First read
 
-Return an incomplete packet to the coordinator before review. If observation stops after intake, record only what you actually saw and identify the gap. A partial read cannot pass.
+Work alone with the five coded images at the issued viewing size. Decline your own work or a packet that reveals a preferred answer. Report a missing or mismatched file before starting.
 
-Confirm the visual packet and coded view digest. Stop on pause, self-review or leaked authorship, labels or preferred answer. Report the exposure for reassignment. Read only the four coded images at the supplied audience size, without magnification or commentary.
+Take each image on its own. Where did you look first? What kept you there or drew you away? Say how the image struck you, even if it left little impression. Point to the part you mean, including a panel where applicable. Leave the files at their supplied scale.
 
-For each file separately, name where your eye landed, what drew it next, how the face felt and the first distraction, if any. Point to a region. Record a weak or indifferent response as such. Send all four timestamped readings to the coordinator and wait for confirmation that they are locked. Do not consult comparisons or follow links yet.
+Under `reads`, use each exact filename once as a key. Give it a distinct, timestamped observation in your own words. Use `null` for an unseen file. Send the intact first packet to the coordinator. Wait for the lock before comparisons or context.
 
 ## After lock
 
-Use only the authorized pairings, viewing conditions and protected qualities. Consult [the comparison criteria](../skills/live2d-pro-rig/references/review.md#require-a-separate-answer-for-each-applicable-question) only if assigned.
+Compare the two fronts, then the two matched angles. Read the turn sheet from neutral through approach and depth to return. Read it again in silhouette and then in color. Use extra comparisons only as assigned. A sheet shows sampled poses. It cannot establish timing.
 
-- Compare the two front views, then the two angles at the same display size. Which change redirects attention, and what can you no longer read there? Revisit the weaker pair first. A preference for more detail alone cannot establish a loss.
-- In supplied close views, trace the attention shift to a specific edge, contrast or gap. Return to ordinary size. Distinguish a minor enlarged imperfection from a distracting merger that changes the expression. Judge any required close shot at its own viewing size.
-- Give a located result for each additional required view, strongest take and quality floor. Identify what survives in the less successful view. Stills establish no timing or continuity.
+Under `checks` give each observed result its own location and exact filename. Cite the issued `turn-*.png` name in both turn findings. Leave any unobserved check `null`, which rules out a pass.
 
-Use `fail` for a visible loss of appeal against a protected criterion or a missed floor. Use `unknown` for unmatched crop, insufficient resolution, missing lock or absent required comparison. Pass only when both pairs and required extras hold. Record a tie without claiming improvement.
+- `silhouette_appeal` — At the weaker view, follow crown, jaw and shoulders. What leads the eye back to the face? Locate a competing shape or value if it wins attention.
+- `intermediate_turn` — Pick the least convincing middle panel. Compare its outline and interior light shapes with its neighbors. Does a graceful endpoint hide an awkward drawing on the way?
+- `identity` — Compare the character's particular expression and line rhythm across both pairs. Name what survives or disappears.
+- `visible_handoff` — Track one passing edge across adjacent panels. Look for the instant ink doubles, a colored wedge appears or a hair gap closes against the cheek. Verify its effect at audience size.
 
-Return the bound packet unchanged except for `verdict`, `locator` (on pass, every exact issued filename as a separate token followed by its region), `observation` (verbatim first reads, then comparisons), `preserved` (a visible strength), `regression` (exactly `none` on pass, otherwise the loss or gap) and `recommendation` (one matched recheck). No edits to evidence, signing or advancement.
+Follow the [review contract](../ROLES.md). Locate all five files in `locator` on a pass. A visible protected loss vetoes the candidate. Missing required evidence leaves the result unknown. Report ties honestly. You judge the images and cannot advance them.

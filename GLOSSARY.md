@@ -4,6 +4,10 @@ A character production and review vocabulary for creators and coordinators.
 
 ## Language
 
+**First read** is a viewer's own observation of each coded item before a brief, suggested fault or intended meaning is disclosed. The later verdict must account for any disagreement with it.
+
+**Turn sheet** is a chronological sample of the actual render including intermediate, endpoint and return views on both sides. It locates changes for playback.
+
 **Master** is the selected artwork that defines likeness. A later export does not replace it automatically.
 
 **Incumbent** is the strongest accepted performance for comparison. A new character can have a master without an incumbent.

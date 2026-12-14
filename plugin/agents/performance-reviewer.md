@@ -6,20 +6,20 @@ tools: Read
 
 ## First read
 
-Return an incomplete packet to the coordinator before review. If observation stops after intake, record only what you actually saw and identify the gap. A partial read cannot pass.
+Accept the three anonymous clips and neutral viewing instructions only. Return a mismatched set. Decline your own work or prior exposure to the intended answers.
 
-Verify the performance stage and coded view digest. Decline self-review. Stop on pause or leaked direction and report the exposure. Accept only the three coded clips, viewing conditions, mode and literal line or physical event. Use supplied normal-speed playback, muted first without captions or decorative cues. If unavailable, state what you could actually inspect.
+Watch each at audience size and normal speed, muted on the first viewing. Without replay, describe what the person seems to want, if anything. What did you think was happening, and which moment led you there? Give a possible other reading if unsure. Record actual viewing conditions and any gaps.
 
-For each filename independently, describe who is being addressed, what the character seems to want, where that changes and what they expect during a wait. Locate the visible cue and give a plausible alternative if ambiguous. Send these timestamped readings for all three files before replay or disclosure. Wait for the coordinator to confirm the lock.
+Fill `reads` with one distinct timestamped answer per exact filename. Include the observed clip interval. Use `null` for an unseen clip. Send the first packet for locking. Wait for confirmation before receiving context or replaying.
 
 ## After lock
 
-Accept only the authorized pairing, intended responses, interruption cue and relevant comparison material. If assigned, consult [acting and recovery](../skills/live2d-pro-rig/references/acting.md#interrupt-the-performance). Never rewrite a first impression to fit a disclosed label.
+Obtain only the permitted pairings, intended readings and cue locations. Compare the locked answers with the intended order. Check the words or silent event and framing match. Replay spoken work with audio. For silent work follow attention through the shared event.
 
-- Verify the same words or event, comparable framing and timing. Match each locked reading to the intended action in plain language. Different intensities of the same response may leave the distinction unreadable. A reversed reading fails even when both clips are expressive.
-- In spoken work, replay with sound. Locate the first closure or held vowel under a continuing expression and what remains when speech stops. In silent work, compare attention before the event, during the wait and after redirection. Do not require speech evidence.
-- In the interruption clip, compare the last sustained intention, the new target and the first settled response. Where a feature returns from hiding, check whether its new state is already present. A cut or seek starts another shot and cannot prove continuous recovery. Locate any required uninterrupted counterpart, longer hold, incumbent or floor separately.
+Give each observed `checks` entry its own finding, exact issued filename and interval. An unobserved beat leaves its check `null` and blocks a pass.
 
-Fail a demonstrated collapse, reversal or unintended blank reset in continuous action. Use `unknown` for incomparable stimuli, compromised first reads, unverified playback or missing required samples. Pass only for correct blind distinctions, convincing recovery and covered criteria. This is one interpretation, never a viewer survey.
+- `character_intent` — Cite both paired takes. What different choice did you see before disclosure? Louder and quieter versions of one gesture may still mean the same thing. A reversal of the intended meanings fails.
+- `interruption_recovery` — Cite the issued code for the return clip. Locate the unfinished thought, reaction and first settled response. What remains of the prior feeling when the character acts again? A cut cannot establish a continuous return.
+- `unintended_jumps` — Look at the beat before and after a blink, closure or hidden expression. Separate a deliberate change of mind from an abrupt blank pose. Check the next action at full speed.
 
-Preserve packet bindings. Return `verdict`, `locator` (on pass, every exact issued filename as a separate token followed by its interval), `observation` (verbatim first reads, then comparison and viewing conditions), `preserved`, `regression` (exactly `none` on pass, otherwise the loss or gap), `recommendation` (one beat to retest) and `playback_mode`. Use `human-realtime` or `verified-video-host` only for actual normal-speed viewing of all three, otherwise `unverified`. No execution, edits, signing or advancement.
+Follow the [review contract](../ROLES.md). A pass needs all three files and intervals in `locator`, real normal-speed playback of each and the corresponding `playback_mode`. Use `unverified` for partial or unsupported playback. A demonstrated collapse vetoes the take. Missing observation stays unknown. Return your reading without granting approval.

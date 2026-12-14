@@ -14,12 +14,13 @@ sys.path.insert(0, str(HERE / "plugin" / "scripts"))
 import crew  # noqa: E402
 
 
-def png(color):
+def png(color, width=1):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
     return (b"\x89PNG\r\n\x1a\n" +
-            chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)) +
-            chunk(b"IDAT", zlib.compress(bytes([0, color, 0, 0]))) + chunk(b"IEND", b""))
+            chunk(b"IHDR", struct.pack(">IIBBBBB", width, 1, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(b"\0" + b"".join(bytes([color + i, 0, 0])
+                                                       for i in range(width)))) + chunk(b"IEND", b""))
 
 
 def clip(path, i):
@@ -56,6 +57,7 @@ class Approval(unittest.TestCase):
         (self.base / "held-control.png").write_bytes(png(4))
         for i, tag in enumerate(["control", "candidate", "held-out", "held-control"], start=1):
             (self.files / (tag + ".png")).write_bytes(png(i))
+        (self.files / "turn.png").write_bytes(png(5, 3))
         for key, (_, fields) in crew.SCOPES.items():
             conditions = {name: "controlled" for name in fields}
             if key == "performance":
@@ -75,14 +77,42 @@ class Approval(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout) if result.stdout.strip() else None
 
-    def submit(self, stage="visual", maker="maker", **kwargs):
-        return self.call("submit", "--files", "submission", "--method", "lid",
+    def submit(self, stage="visual", maker="maker", method="lid", **kwargs):
+        return self.call("submit", "--files", "submission", "--method", method,
                          "--preserve", "jaw", "--change", "lid arc", "--stage", stage,
                          "--maker", maker, "--limit", "one short clip", **kwargs)
 
+    def first(self, role, submit=True):
+        r = self.call("packet", role, "--first")
+        notes = (["far eye tapers at the corner", "jawline follows the left cheek",
+                  "right ear peeks through curls", "bangs frame forehead", "nose leads the turn"]
+                 if role in crew.VISUAL else
+                 ["hesitant smile at opening", "eyes glance right before speech", "blink after a pause"])
+        r["reads"] = dict(zip(sorted(r["reads"]), notes, strict=True))
+        p = self.root / (role + "-first.json")
+        p.write_text(json.dumps(r), encoding="utf-8")
+        if submit:
+            self.call("first", str(p))
+        return p
+
     def receipt(self, role, verdict="pass", submit=True, **kwargs):
-        r = self.call("packet", role)
         job = json.loads((self.vault / "state.json").read_bytes())["job"]
+        if role in job["views"] and role not in job["first_reads"]:
+            self.first(role)
+        r = self.call("packet", role)
+        if role in job["views"]:
+            by_source = {v["source"]: k for k, v in job["views"][role].items()}
+            r["checks"] = ({
+                "silhouette_appeal": by_source["candidate.png"] + " left temple narrows to jaw",
+                "intermediate_turn": by_source["turn.png"] + " step 2 nose overlaps cheek",
+                "identity": by_source["held-out.png"] + " the upper eyelid keeps its arch",
+                "visible_handoff": by_source["turn.png"] + " step 3 ear edge emerges cleanly",
+            } if role in crew.VISUAL else {
+                "interruption_recovery": by_source["return.mp4"] + " f4 smile returns after blink",
+                "unintended_jumps": by_source["take-a.mp4"] + " f2-4 jaw traces an unbroken arc",
+                "character_intent": (by_source["take-a.mp4"] + " f2 hesitant eyebrow versus " +
+                                     by_source["take-b.mp4"] + " f2 eyebrow lifts in surprise"),
+            })
         if role in crew.ACTING:
             r["playback_mode"] = "verified-video-host"
         if role == "release-auditor":
@@ -128,6 +158,7 @@ class Approval(unittest.TestCase):
             self.assertEqual(len(job["pending"]["carried_roles"]),
                              {"visual": 0, "performance": 2, "release": 5}[stage])
             if stage == "release":
+                self.call("packet", "technical-qa", "--first", reject="only coded roles")
                 self.call("packet", "release-auditor", reject="collect")
                 self.call("dossier", "--out", "early.json", reject="collect")
             for role in crew.required(stage):
@@ -136,6 +167,14 @@ class Approval(unittest.TestCase):
                     audit = json.loads((self.root / "audit.json").read_bytes())
                     self.assertEqual(set(audit["reports"]), set(crew.ROLES[:-1]))
                     self.assertEqual(audit["prior"], self.call("packet", role)["prior"])
+                    self.assertEqual(set(audit["first_reads"]), set(crew.VISUAL + crew.ACTING))
+                    for reviewer, first in audit["first_reads"].items():
+                        self.assertEqual(set(first["reads"]), set(audit["mapping"][reviewer]))
+                        self.assertEqual(crew.digest(crew.canonical(first)), audit["reports"][reviewer]["first"])
+                        source = json.loads((self.root / (reviewer + "-first.json")).read_bytes())
+                        self.assertEqual(first, dict(source, locked_at=first["locked_at"]))
+                if role in crew.VISUAL + crew.ACTING:
+                    self.call("packet", role, reject="lock first read")
                 if role == "performance-reviewer" or role == "release-auditor":
                     p = self.receipt(role, submit=False)
                     data = json.loads(p.read_bytes())
@@ -146,6 +185,20 @@ class Approval(unittest.TestCase):
                                         " ".join(names) + ".bak"):
                             p.write_text(json.dumps({**data, "locator": locator + " f3"}))
                             self.call("review", str(p), reject="cite every coded filename")
+                        wrong_clip = data["checks"]["character_intent"].split()[0]
+                        checks = dict(data["checks"], interruption_recovery=wrong_clip + " f2 eyes reopen")
+                        p.write_text(json.dumps(dict(data, checks=checks)))
+                        self.call("review", str(p), reject="coded interruption clip")
+                        checks = dict(data["checks"], character_intent=wrong_clip + " f2 hesitant eyebrow")
+                        p.write_text(json.dumps(dict(data, checks=checks)))
+                        self.call("review", str(p), reject="cite both coded takes")
+                        partial = dict(data, checks=checks, verdict="unknown", regression="second take unseen")
+                        active = crew.read(self.vault / "state.json")["job"]
+                        crew.validate_receipt(active, self.policy, crew.canonical(partial))
+                        return_code = data["checks"]["interruption_recovery"].split()[0]
+                        blank = dict(data["checks"], interruption_recovery=return_code + " null")
+                        with self.assertRaisesRegex(ValueError, "specific observation"):
+                            crew.validate_receipt(active, self.policy, crew.canonical(dict(data, checks=blank)))
                         data["playback_mode"] = "contact-sheet"
                         expected_error = "playback"
                     else:
@@ -157,7 +210,9 @@ class Approval(unittest.TestCase):
             if stage == "release":
                 self.call("advance", reject="signature required")
                 seal = self.root / "release.json"
-                seal.write_text(json.dumps(self.call("seal")))
+                packet = self.call("seal")
+                self.assertEqual(packet["first"], crew.first_digests(audit["first_reads"]))
+                seal.write_text(json.dumps(packet))
                 self.call("advance", "--seal", str(seal), "--signature",
                           self.sign("maker", seal), reject="signature")
                 sig = self.sign("officer", seal)
@@ -171,6 +226,20 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.call("status")["integrity"], "checked")
         path = self.vault / "state.json"
         before = path.read_bytes()
+        # Even a rewritten lock and second receipt cannot match the signed history.
+        data = json.loads(before)
+        role = crew.VISUAL[0]
+        lock = data["history"][0]["first_reads"][role]
+        reads = lock["data"]["reads"]
+        reads[next(iter(reads))] = "changed after the release"
+        path.write_bytes(crew.canonical(data))
+        self.call("status", reject="altered first read")
+        lock["digest"] = crew.digest(crew.canonical(lock["data"]))
+        receipt = data["history"][0]["receipts"][role]
+        report = json.loads(bytes.fromhex(receipt["raw"]))
+        receipt["raw"] = crew.canonical(dict(report, first=lock["digest"])).hex()
+        path.write_bytes(crew.canonical(data))
+        self.call("status", reject="stored approval does not match")
         data = json.loads(before)
         data["history"][-1]["intent"]["limit"] = "changed scope"
         path.write_text(json.dumps(data))
@@ -200,6 +269,11 @@ class Approval(unittest.TestCase):
             self.receipt(role)
         self.call("advance")
         self.submit("release", reject="identical to the incumbent")
+        turn = self.files / "turn.png"
+        before = turn.read_bytes()
+        turn.write_bytes(png(30, 3))
+        self.submit("release", reject="visual changed")
+        turn.write_bytes(before)
         visual = self.files / "visual.json"
         before = visual.read_bytes()
         changed = json.loads(before)
@@ -251,6 +325,15 @@ class Approval(unittest.TestCase):
             self.receipt(crew.VISUAL[1])
             self.call("advance", reject="not cleared")
             self.call("reject", "--reason", "declined")
+
+    def test_twice_rejected_bundle_cannot_change_method_again(self):
+        self.submit(method="alpha")
+        self.call("reject", "--reason", "first problem")
+        self.submit(method="beta")
+        self.call("reject", "--reason", "same problem")
+        self.submit(method="gamma", reject="relabeled")
+        (self.files / "turn.png").write_bytes(png(80, 3))
+        self.submit(method="gamma")
 
     def test_missing_or_changed_evidence(self):
         control = self.files / "control.png"
@@ -364,8 +447,8 @@ class Approval(unittest.TestCase):
         self.submit()
         p = self.receipt(crew.VISUAL[0], submit=False)
         packet = json.loads(p.read_text())
-        filename, *others = packet["locator"].split()[:4]
-        self.assertEqual(len(others), 3)
+        filename, *others = packet["locator"].split()[:5]
+        self.assertEqual(len(others), 4)
         for key, value, error in [("observation", "?? ?", "incomplete findings"),
                                   ("regression", " NONE ", "unresolved regression")]:
             with self.subTest(key=key, value=value):
@@ -377,13 +460,142 @@ class Approval(unittest.TestCase):
                 locator = " ".join([replacement, *others]) + " left brow"
                 p.write_text(json.dumps({**packet, "locator": locator}))
                 self.call("review", str(p), reject="cite every coded filename")
-        locator = f"왼쪽 눈 ({filename}), [{others[2]}]; “{others[0]}” {others[1]}."
+        locator = f"왼쪽 눈 ({filename}), [{others[2]}]; “{others[0]}” {others[1]}. {others[3]}"
         p.write_text(json.dumps({**packet, "locator": locator}))
         self.call("review", str(p))
 
     def test_reused_heldout(self):
         (self.files / "held-out.png").write_bytes((self.files / "candidate.png").read_bytes())
         self.submit(reject="duplicate held-out")
+
+    def test_turn_sheet_required_and_distinct(self):
+        sheet = self.files / "turn.png"
+        sheet.unlink()
+        self.submit(reject="regular evidence file")
+        sheet.write_bytes(png(6))
+        self.submit(reject="three steps")
+        for source in ("control", "candidate", "held-control", "held-out"):
+            with self.subTest(source=source):
+                pixels = (self.files / (source + ".png")).read_bytes()
+                metadata = b"tEXtNote\0changed"
+                chunk = struct.pack(">I", len(metadata) - 4) + metadata + struct.pack(">I", zlib.crc32(metadata))
+                sheet.write_bytes(pixels[:-12] + chunk + pixels[-12:])
+                self.submit(reject="duplicate turn sheet")
+
+    def test_first_binding_and_lock(self):
+        self.submit()
+        role, other = crew.VISUAL
+        self.call("packet", role, "--first", "--out", "blank.json")
+        self.call("first", "blank.json", reject="placeholder")
+        p = self.first(role, submit=False)
+        response = json.loads(p.read_bytes())
+        self.assertEqual(set(response), {"role", "actor", "id", "view", "reads"})
+        self.call("review", str(p), reject="lock first read")
+        job = crew.read(self.vault / "state.json")["job"]
+        reads = response["reads"]
+        self.assertEqual(set(reads), set(job["views"][role]))
+        key = next(iter(reads))
+        duplicate = {code: f"{code} left lid raises at frame {i}!" for i, code in enumerate(reads)}
+        for update, error in [
+                ({"id": "other"}, "different job"),
+                ({"actor": self.policy["roles"][other]}, "different job"),
+                ({"role": other}, "different job"),
+                ({"view": "changed"}, "different job"),
+                ({"verdict": "pass"}, "first read fields"),
+                ({"reads": {k: v for k, v in reads.items() if k != key}}, "every coded file"),
+                ({"reads": dict(reads, extra="unissued")}, "every coded file"),
+                ({"reads": {**reads, key: "tbd"}}, "placeholder"),
+                ({"reads": {**reads, key: "2026-12-15T12:00:00Z unknown"}}, "specific observation"),
+                ({"reads": {**reads, key: "frame 12: 00:02.31 unknown"}}, "specific observation"),
+                ({"reads": {**reads, key: key}}, "specific observation"),
+                ({"reads": {**reads, key: Path(key).stem}}, "specific observation"),
+                ({"reads": {**reads, key: "null"}}, "specific observation"),
+                ({"reads": duplicate}, "distinct")]:
+            with self.subTest(update=update), self.assertRaisesRegex(ValueError, error):
+                crew.validate_first(job, self.policy, {**response, **update})
+        local = {**reads, key: "2026-12-15T12:00:00Z 2번째 칸에서 왼쪽 눈이 좁아진다"}
+        crew.validate_first(job, self.policy, dict(response, reads=local))
+        state = self.call("first", str(p))
+        self.assertEqual(state["pending"]["first_locked"], [role])
+        self.call("packet", role, "--first", reject="already locked")
+        self.call("first", str(p), reject="immutable first")
+        self.call("packet", other, reject="lock first read")
+        self.call("reject", "--reason", "return for new evidence")
+        self.submit()
+        self.call("first", str(p), reject="different job")
+
+    def test_explicit_gaps_only_allow_veto(self):
+        self.submit()
+        for role, verdict in zip(crew.VISUAL, ("fail", "unknown"), strict=True):
+            p = self.first(role, submit=False)
+            response = crew.read(p)
+            response["reads"][next(iter(response["reads"]))] = None
+            p.write_bytes(crew.canonical(response))
+            self.call("first", str(p))
+            p = self.receipt(role, submit=False)
+            self.call("review", str(p), reject="incomplete first read")
+            report = crew.read(self.receipt(role, verdict=verdict, submit=False))
+            report["checks"]["intermediate_turn"] = None
+            p.write_bytes(crew.canonical(report))
+            self.call("review", str(p))
+        self.call("advance", reject="not cleared")
+        self.call("upgrade", reject="only legacy")
+
+    def test_second_read_needs_distinct_issued_findings(self):
+        self.submit()
+        role = crew.VISUAL[0]
+        p = self.receipt(role, submit=False)
+        report = crew.read(p)
+        job = crew.read(self.vault / "state.json")["job"]
+        checks = report["checks"]
+        self.assertEqual(set(checks), {"silhouette_appeal", "intermediate_turn", "identity", "visible_handoff"})
+        other = checks["identity"].split()[0]
+        turn = checks["intermediate_turn"].split()[0]
+        for updates, error in [
+                ({"first": "changed"}, "different job"),
+                ({"checks": {}}, "check dimensions"),
+                ({"checks": dict(checks, extra="unissued")}, "check dimensions"),
+                ({"checks": dict(checks, identity=None)}, "cannot pass"),
+                ({"checks": dict(checks, identity=other)}, "specific observation"),
+                ({"checks": dict(checks, silhouette_appeal=other + " silhouette_appeal")}, "specific observation"),
+                ({"checks": dict(checks, visible_handoff=turn + " panel 2 visible handoff")}, "specific observation"),
+                ({"checks": dict(checks, identity=other + ".bak left lid rises")}, "issued filename"),
+                ({"checks": dict(checks, intermediate_turn=other + " nose at panel two")}, "turn sheet"),
+                ({"checks": dict(checks, visible_handoff=other + " ear meets curls")}, "turn sheet"),
+                ({"checks": dict(checks, identity=checks["intermediate_turn"].replace(turn, other))}, "distinct")]:
+            with self.subTest(updates=updates), self.assertRaisesRegex(ValueError, error):
+                crew.validate_receipt(job, self.policy, crew.canonical({**report, **updates}))
+        p.write_bytes(crew.canonical({k: v for k, v in report.items() if k != "checks"}))
+        self.call("review", str(p), reject="incorrect report fields")
+        self.receipt(role)
+        path = self.vault / "state.json"
+        data = crew.read(path)
+        del data["job"]["first_reads"][role]
+        path.write_bytes(crew.canonical(data))
+        self.call("advance", reject="locked first read")
+
+    def test_advanced_history_requires_all_review_records(self):
+        self.submit()
+        for role in crew.VISUAL:
+            self.receipt(role)
+        self.call("advance")
+        path = self.vault / "state.json"
+        original = path.read_bytes()
+        for fields in (("first_reads", "receipts"), ("receipts",), ("first_reads", "receipts", "views")):
+            state = json.loads(original)
+            for field in fields:
+                del state["history"][-1][field][crew.VISUAL[0]]
+            path.write_bytes(crew.canonical(state))
+            self.call("status", reject="advanced review records")
+        state = json.loads(original)
+        receipt = state["history"][-1]["receipts"][crew.VISUAL[0]]
+        report = json.loads(bytes.fromhex(receipt["raw"]))
+        report.update(verdict="fail", regression="visible gap at the collar")
+        receipt["raw"] = crew.canonical(report).hex()
+        path.write_bytes(crew.canonical(state))
+        self.call("status", reject="advanced history requires matching approvals")
+        path.write_bytes(original)
+        self.assertEqual(self.call("status")["integrity"], "checked")
 
     def test_incumbent_loss(self):
         for folder in (self.base, self.files):
@@ -406,23 +618,23 @@ class Approval(unittest.TestCase):
 
     def test_blind_copies_and_nonclobber(self):
         self.submit()
-        self.call("packet", crew.VISUAL[0], "--out", "review.json", "--materialize", "coded")
+        self.call("packet", crew.VISUAL[0], "--first", "--out", "review.json", "--materialize", "coded")
         report = self.root / "review.json"
         packet = json.loads(report.read_bytes())
-        self.assertEqual(self.call("packet", crew.VISUAL[0]), packet)
+        self.assertEqual(self.call("packet", crew.VISUAL[0], "--first"), packet)
         self.assertNotIn("control.png", report.read_text())
         self.assertFalse(set(packet) & {"bundle", "baseline", "brief"})
         self.assertEqual(packet["view"], crew.digest(crew.canonical(crew.manifest(self.root / "coded"))))
-        self.call("packet", crew.VISUAL[0], "--out", "review.json", "--materialize", "unused",
+        self.call("packet", crew.VISUAL[0], "--first", "--out", "review.json", "--materialize", "unused",
                   reject="review.json")
         self.assertFalse((self.root / "unused").exists())
         copies = list((self.root / "coded").iterdir())
-        self.assertEqual(len(copies), 4)
+        self.assertEqual(len(copies), 5)
         self.assertEqual({file.read_bytes() for file in copies},
                          {file.read_bytes() for file in self.files.glob("*.png")})
         self.assertFalse({file.name for file in copies} & {f.name for f in self.files.iterdir()})
         self.call("packet", crew.VISUAL[0], "--out", "review.json", reject="review.json")
-        self.call("packet", crew.VISUAL[0], "--materialize", "control/nested", reject="separate")
+        self.call("packet", crew.VISUAL[0], "--first", "--materialize", "control/nested", reject="separate")
         self.call("packet", crew.VISUAL[0], "--out", "control/no.json", reject="outside")
 
     def test_legacy_pending_submission(self):
@@ -437,6 +649,50 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.call("upgrade")["repairs"], {})
         self.submit()
         self.call("upgrade", reject="only legacy")
+
+    def test_prelock_format_reissues_from_visual(self):
+        self.submit()
+        path = self.vault / "state.json"
+        data = crew.read(path)
+        job = data["job"]
+        job["intent"]["receipt_format"] = "all-coded-locators"
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        del job["first_reads"], job["carried_first"]
+        path.write_bytes(crew.canonical(data))
+        self.call("packet", crew.VISUAL[0], "--first", reject="use upgrade")
+        self.call("advance", reject="use upgrade")
+        self.assertEqual(self.call("upgrade")["repairs"], {})
+        self.assertEqual(crew.read(path)["history"][-1]["id"], job["id"])
+        self.submit()
+        self.call("packet", crew.VISUAL[0], reject="lock first read")
+
+    def test_signed_prelock_history_readable_without_turn_sheet(self):
+        self.call("bind", "--signer", "officer", "--public-key", str(self.keys / "officer.pub"))
+        (self.files / "turn.png").unlink()
+        path = self.vault / "state.json"
+        state = crew.read(path)
+        token = crew.freeze(self.files, self.vault)
+        intent = dict(makers=["maker"], receipt_format="all-coded-locators")
+        fields = dict(project=state["project"], id="archived", stage="release", bundle=token,
+                      baseline=state["anchor"], brief=crew.digest(crew.canonical(intent)))
+        job = dict(fields, intent=intent, initial=True, makers=["maker"], receipts={}, carried={},
+                   views={}, event_count=len(state["events"]), outcome="advance")
+        # Reproduce the old wire format independently of the current packet generator.
+        empty = crew.digest(crew.canonical({}))
+        packet = dict(fields, signer="officer", key_digest=crew.digest(state["key"].encode()),
+                      policy=crew.digest(crew.canonical(state["policy"])), reviews=empty,
+                      history=crew.digest(crew.canonical([])), events=crew.digest(crew.canonical(state["events"])),
+                      carried=empty, views=empty)
+        seal = self.root / "archive.json"
+        seal.write_bytes(crew.canonical(packet))
+        signature = Path(self.sign("officer", seal)).read_bytes()
+        job["authorization"] = dict(seal=seal.read_bytes().hex(), signature=signature.hex())
+        state.update(history=[job], best=token, next="complete")
+        path.write_bytes(crew.canonical(state))
+        self.assertEqual(self.call("status")["best"], token)
+        self.call("restart", "--reason", "new review")
+        self.submit(reject="regular evidence file")
+        self.assertEqual(crew.read(path)["history"], [job])
 
     def test_reissue_pending_old_locator_format_without_retiring_method(self):
         self.submit()
@@ -464,7 +720,7 @@ class Approval(unittest.TestCase):
         path = self.vault / "state.json"
         state = json.loads(path.read_bytes())
         job = state["job"]
-        self.assertEqual(job["intent"]["receipt_format"], "all-coded-locators")
+        self.assertEqual(job["intent"]["receipt_format"], "locked-first-reads")
         receipt = job["receipts"][crew.VISUAL[0]]
         report = json.loads(bytes.fromhex(receipt["raw"]))
         report["locator"] = " ".join([report["locator"].split()[0]] * 4) + " left brow"
@@ -489,12 +745,13 @@ class Approval(unittest.TestCase):
         path = self.vault / "state.json"
         state = json.loads(path.read_bytes())
         job = state["history"][-1]
-        job["intent"]["receipt_format"] = "exact-locator"
-        job["brief"] = crew.digest(crew.canonical(job["intent"]))
-        path.write_bytes(crew.canonical(state))
         for i, take in enumerate(["take-a", "take-b", "return"]):
             clip(self.files / (take + ".mp4"), i)
-        self.submit("performance", reject="restart visual")
+        for old in ("exact-locator", "all-coded-locators"):
+            job["intent"]["receipt_format"] = old
+            job["brief"] = crew.digest(crew.canonical(job["intent"]))
+            path.write_bytes(crew.canonical(state))
+            self.submit("performance", reject="restart visual")
         self.call("restart", "--stage", "visual", "--reason", "reissue coded views")
         self.assertEqual(self.submit()["pending"]["carried_roles"], [])
 

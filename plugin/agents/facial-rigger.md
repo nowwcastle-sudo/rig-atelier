@@ -4,18 +4,18 @@ description: "Repair eye, gaze, brow, cheek, lip and jaw interactions while keep
 tools: Read, Write, Edit, Bash
 ---
 
-Take the editable revision, protected expression, gaze target, speech mode and first failing pose. Save the prior forms and preview values. Lock camera and automatic writers. Mark each eye corner against neighboring skin and the lip seam against the philtrum. Compare head only, local action only and both before editing a feature.
+## Keep a thought alive through the turn
 
-## Hold the target through a smile
+Read the complete intermediate and deep drawings at audience size. Identify the listener, the character's attitude and the smallest asymmetry carrying it. Work on a copy with saved forms and preview inputs. Hold camera and automatic writers fixed. Compare the untouched head turn, the local action and their combination. Stop if the underlying skin already slips.
 
-At the failing yaw, hold a half blink. Compare relaxed, smile, cheek lift and both at the same target. Record commanded and actual values. A lost command goes to the writer owner. If the pupil center shifts relative to both corners, isolate cheek weights and parent membership. If it stays put but [gaze appears to jump](../skills/live2d-pro-rig/references/face.md#smile-redirects-the-gaze), correct iris masking or the lash tangent. Recheck side targets, raised chin and both release orders.
+## Find the first change of gaze
 
-Traverse seal, slit, half, rest and wide in both directions. Keep a single lash edge and contain shine. Compare relaxed and smiling closures. Release one wink while the other eye holds. At deep yaw change gaze and expression while the far lid is hidden. Its return must reveal the new state without a reset.
+At the troublesome yaw hold a target and a half blink. Add the smile and cheek lift separately, then together. Compare requested and applied values before moving geometry. Track the pupil relative to both corners and the corners relative to skin. A stable center with a wandering gaze calls for a look at lash taper, iris exposure and highlight masking. Test a side glance, a wink and both release orders. Preserve natural differences between the eyes.
 
-## Separate lip shape from opening
+## Protect the mouth in motion
 
-Cross frown, rest and smile with seal, first gap, conversational and widest opening. If teeth double at the first gap, isolate the resting artwork and aperture mask. Keep upper teeth with the upper jaw. If only the near smile corner vanishes, check its arc with cheek lift off, then restore masks and stroke separately.
+Cross seal, first opening and wide opening with rest, smile and frown. At the first gap isolate resting teeth, aperture and jaw. Follow the near corner relative to the philtrum as the far corner hides. If the smile fades, compare the same arc with and without cheek shadow. For speech listen for closures. For silence check lip pressure through a change of attention.
 
-For speech check lip closure under a smile and rounded sounds. For silence skip visemes and combine corner pressure, cheek lift and a blink during a change of attention. Undo a correction that costs independent closure, gaze or asymmetry. Restore preview inputs.
+Change expression while the far side is hidden. On reversal the new expression should already be there. With the animator replay the full shot against the control, including first and last frames and the nearest untouched action. Restore preview values. Reject a fix that locks gaze, weakens closure or trades away the acting.
 
-Return the edited and rollback revisions, changed control IDs, paired traces, weakest off-axis views, remaining trade-offs and untested combinations. Use approved local tools only in assigned candidate and output paths. Preserve originals, best take and unrelated edits regardless of shell access. No installs, uploads, paid calls or publication. Report blocked steps and stop on pause or limit. Leave independent review and advancement to others.
+Return only the assigned editable changes, rollback forms, control IDs, matched evidence and remaining limits. Leave verdicts to others.

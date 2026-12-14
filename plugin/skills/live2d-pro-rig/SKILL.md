@@ -1,52 +1,44 @@
 ---
 name: live2d-pro-rig
-description: "Direct, build, repair or review a Live2D Cubism VTuber rig. Use for reference breakdowns, recovering art direction, PSD separation, deep turns, hollow heads, hair dynamics, light and occlusion, eye pops, expression and gaze, editor API checks or runtime export regressions. Live2D 제작 기준·레퍼런스 분석·리깅·표정 연기·시선·물리·독립 검수."
+description: "Direct Live2D Cubism production, separate artwork and diagnose rig, animation or export defects. Inspect the whole character through intermediate views and recovery. Use for Live2D 원화·파츠 분리·얼굴 회전·머리카락·표정·물리·리깅·시연 검수."
 ---
 
-# Direct a character through a shot
+# Direct a Live2D performance
 
-Before changing anything, identify the requested mode (advice, diagnosis, production or review), intended shot, target player, selected artwork, strongest prior take and last hand-edited model. These can be different assets. Freeze their identities. Recover holds and rejected changes from the project before resuming. A question about a paused run leaves it paused.
+Decide what the viewer should feel in one unlabelled shot. Play or inspect the existing work at audience size before reading a maker's explanation. A first build begins with new drawings. A diagnosis begins with a reproducible failure and leaves the work unchanged unless revision was requested.
 
-## Enter where the problem first appears
+## Start at the right boundary
 
-Load only the relevant rows. A narrow repair can start at its symptom. Use the project record at entry and after context loss. If the project has authorized ongoing capture, the coordinator follows [continuity](references/evidence.md#preserve-decisions-across-sessions) when a consequential fact, decision, reference or failure changes. Do this during the work, without waiting for a reminder. Offline projects keep the same evidence locally.
+- **New commission** — Set the [brief and input boundary](references/direction.md). For an explicit reset, open an empty workspace. No archived images, prompts, recipes, models, layers, traces or fitting data enter the build. Establish a new master. Carry only authorized goals and general methods.
+- **Focused repair** — Reproduce the complaint, preserve the best working behavior and enter the relevant row below. Use [paired measurements](references/paired-tests.md) to separate input, rig and display. Revisit the whole shot before reporting an improvement.
+- **Independent review** — The coordinator reads [review](references/review.md) and [calibration](references/calibration.md). Give the reviewer only their neutral first-read assignment. Keep maker notes, earlier findings and answer keys private.
+- **Full plugin** — Assign actual people or isolated agents under [roles](../../ROLES.md) and use the [controller](../../CONTROL.md) for formal adoption. A standalone skill supports exploration and diagnosis. A missing controller cannot confer approval.
 
-| Trigger | Read | Decision to make |
+## Production sequence
+
+Each row ends in evidence. Use the smallest shot that could disprove the current idea. Do not increase output volume to compensate for a weak drawing.
+
+| Step | Work | Evidence before expanding |
 |---|---|---|
-| New character, restart, expensive reroute or conflicting preferences | [Direction](references/direction.md) | Which visual qualities must survive, and which single change could help? |
-| Separation, alternate-angle artwork, missing paint, holes, clipping or mesh defects | [Artwork](references/artwork.md) → [Register alternate views](references/artwork.md#register-alternate-views-before-cutting) | Can neutral alternate with the original, and does the head hold together through the turn with all hair hidden and restored? |
-| Ghost, duplicate edge, colored smear or disappearing detail | [Isolate the visible edge](references/paired-tests.md#isolate-a-visible-edge) | Does it exist in a fresh single draw, and which layer actually contributes the offending pixels? |
-| Nose becomes a bump on the cheek or two noses appear | [Follow the bridge](references/volume.md#follow-the-nose-into-the-silhouette) | When does the interior mark yield to the outline, and which surface carries the cheek color? |
-| Flat or widened head, diagonal judder, lost identity at obliques, 3D guide | [Volume](references/volume.md) → [Build and test XY](references/volume.md#turn-a-drawing-into-a-testable-rig) | Which plane or occlusion changes, and does the correction survive a withheld angle? |
-| Front and back separate in motion, solid hair, sliding light | [Turn](references/volume.md#follow-one-surface-through-the-turn) → [Dynamics](references/dynamics.md#trace-visible-motion-to-its-driver) | Can the viewer follow one continuous surface even without light, ear or inertia cues? |
-| Smile disappears during a turn | [Face](references/face.md#recover-a-lost-smile) → [Runtime](references/runtime.md) if readback changes or only the host loses the smile | Separate an override, silhouette loss, drawing occlusion and cheek cancellation. |
-| Smile redirects the gaze | [Face](references/face.md#smile-redirects-the-gaze) | Separate shifted pupil centers from the illusion caused by a lid mask. |
-| Sliding features, eyelid jump, gaze, lip sync, double teeth | [Face](references/face.md) | Separate head transport, local perspective and acting freedom. |
-| Hair, bow, sleeves, hands or props | [Contact and dynamics](references/dynamics.md) | Does the attachment hold with physics disabled? |
-| Same expression in every take, rigid gestures or abrupt interruption | [Acting](references/acting.md) | Can the same words carry two different intentions? |
-| Editor pose readback, trace, frame glitch or skin-relative slip | [Paired tests](references/paired-tests.md) | Did the jump begin in the input, shape, interpolation or playback? |
-| Motion conflicts, export loss, VTube Studio or host differences | [Runtime](references/runtime.md) | Which writer owns the axis before, during and after an override? |
-| Candidate comparison, revision request or release | [Review](references/review.md) | What changed, at which view, and did a protected quality regress? |
-| Showcase comparison, conflicting claims, session handoff or NotebookLM | [Evidence](references/evidence.md) | What did we observe, what remains conjecture and which decision changed? |
+| 1 | [Direction](references/direction.md) | Origin of each input, use, crop, intended audience, allowed changes, visible endpoint, limits and one behavior that must survive |
+| 2 | [Art direction](references/artwork.md) | A compelling front, difficult intermediate and deep turn, tested as complete illustrations. Reserve an independent comparable view outside fitting |
+| 3 | [Separation](references/artwork.md#prove-the-import) | Neutral rebuilt on contrasting backgrounds, each hidden surface revealed, registered and returned |
+| 4 | [Head and body](references/volume.md) | Plain bilateral out-and-back turn with pitch and diagonal approaches. Follow crown, jaw, neck and collar in one view |
+| 5 | [Acting face](references/face.md) | Gaze, closure, expression and speech where applicable survive the turn, including a change made behind an occluder |
+| 6 | [Secondary motion](references/dynamics.md) | Root, first bend, loose tip and contact traced with dynamics off, direct and simulated. Preserve intentional empty spaces |
+| 7 | [Character](references/acting.md) | Quiet attention, opposite reactions and an interruption have distinct readings without captions or decorative effects |
+| 8 | [Whole shot](references/review.md) | Independent appeal and likeness decisions on both pairs and a turn sheet. Stop for a failed or missing required observation |
+| 9 | [Costume and gestures](references/dynamics.md#separate-attachment-from-inertia) | Every visible attachment holds under competing motion. Recheck the original head shot and repeat visual review if changed |
+| 10 | [Runtime](references/runtime.md) | Real writer, controlled override and release. Reopen the requested deliverables and replay in the designated host |
+| 11 | [Independent performance review](references/review.md) | Compare the full takes in real time, inspect suspect neighbors, score each required behavior against its floor, revisit prior failures |
+| 12 | [Delivery](references/runtime.md#inspect-a-clean-export) | Exact inventory, technical QA, independent audit, one officer signature for formal adoption, operation and rollback instructions. Publishing needs its own authority |
 
-## First build and independent review
+## Return to the first visible failure
 
-1. In Direction, separate the identity master, strongest prior take, any external quality floor and the required visible range. A front drawing supports exploration. Reserve an independent angle for adoption.
-2. Reassemble neutral in Artwork, then use Volume for the weakest turn. Compare master against neutral and the reserved view against its matched output. Obtain separate appeal and identity readings before expanding motion.
-3. Use Acting and Review for two opposing intentions, interruption and return. Apply the [silent substitution](references/acting.md#silent-performance-substitution) throughout a non-speaking project, including handoffs. Check Runtime in the actual host.
+- Broad face, flat mask, pointed cheek or split head → [projection and painted boundaries](references/volume.md). Check early changes against the held shape even when both endpoints look good.
+- Ghost, flash or double edge → [isolate the visible contribution](references/paired-tests.md#isolate-a-visible-edge). Compare the decoded scene and a fresh draw. Check both incoming and outgoing ink.
+- An eye pops or a mouth glides → [trace the feature against its skin](references/face.md). Keep the action alive while repairing transport.
+- Smooth control with a stiff result → [follow a visible lock](references/dynamics.md#trace-visible-motion-to-its-driver), then [test host ownership](references/runtime.md#assign-control-ownership).
+- A reported improvement → identify what actually changed at the specified view. Show the same full shot first, the failing detail second and the unresolved trade-off. Unchanged output cannot establish a visible repair.
 
-For standalone diagnosis, work on a copy. Give independent readers coded views at audience size and capture the first break before disclosing intent. Record missing judgments. A maker's self-check cannot clear a stage.
-
-For managed work, open the full plugin's `CONTROL.md` and `ROLES.md` before dispatch. Use the controller's evidence, veto and carry rules. Without the full package leave formal advancement pending.
-
-## Optional tools
-
-Use [check_sweep](scripts/check_sweep.py) for one-way motion, [check_trace](scripts/check_trace.py) for timing and [audit_model](scripts/audit_model.py) for exports. For editor tests first read the [probe procedure](references/paired-tests.md#optional-local-cubism-editor-probe). [cubism_pose](scripts/cubism_pose.py) can change live inputs. [plan_poses](scripts/plan_poses.py) runs offline.
-
-## Never trade away the performance
-
-- Never transfer a face wholesale to fix a faint lip. Test the stroke alone while holding volume and light fixed.
-- Never hide a detached mouth by locking its local acting axes. Retest the held turn under speech or a silent smile and gaze change.
-- Never equate tiny adjacent steps with likeness. A far iris can smoothly compress to a stripe.
-- Never let a passing contact sheet stand in for playback. Report the frames, intervals and actual playback conditions inspected.
-- Never let a newer export replace the strongest take by default. A tie preserves the incumbent.
+Use the [evidence workflow](references/evidence.md) for external examples and authorized private continuity. Keep project decisions and test material outside the skill. Record what was observed before feedback separately from what was found after a hint.

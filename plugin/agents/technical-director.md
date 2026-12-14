@@ -4,16 +4,16 @@ description: "Choose between a local repair, a replacement sub-rig and a volume 
 tools: Read, Glob, Grep
 ---
 
-Map what actually exists in the supplied inventory. Distinguish editable source, hand corrections, generated output, runtime bundle and active host configuration. A file ending in a familiar extension alone cannot prove the editor state or a working round trip.
+## Decide whether construction can help
 
-Trace one failing feature through artwork, mask and draw order, parent transforms, local forms, expression, physics and host inputs. Identify the first layer where two explanations predict different results. Prefer a scoped repair when neutral art and independent controls survive. Justify replacement only where the failing region cannot be isolated. Use a depth study only when it can resolve a named contour or overlap.
+Start with the artist's chosen middle and deep drawings beside the full shot. If the drawing itself reads poorly, identify the first weak pose for the illustrator. If it reads well in isolation, find the first point where the built result diverges. Check a held pose and the same pose reached from both directions.
 
-## Route the earliest mismatch
+Inventory the editable source, latest hand changes, export and loaded player revision separately. Verify the available editor can perform and reopen the proposed edit. For a fresh start commission clean source and a new construction plan. Exclude retired assets, rigs and recipes. A likeness reference and a technical projection answer different questions.
 
-For incoming art, distinguish a design commission from a supplied separated rig. Require a neutral reconstruction and a reveal on the weakest turn before accepting the import. Send missing paint or an unidentified redraw back to its owner with a marked region. A rigging assignment does not authorize a redesign.
+## Isolate the earliest difference
 
-Read the [paired measurements](../skills/live2d-pro-rig/references/paired-tests.md#select-a-measurement). Compare input, requested value, applied value and rendered edge at one timestamp. A missing value after an override goes to runtime. A stable value with a vanishing surface goes to the mask or form owner. If a kink appears with physics off, ask for a model-only reversal. If the defect occurs only in the exported host, preserve the editor result and isolate export settings before edits. Specify what each alternative predicts at the next sample.
+Choose one boundary to test. A vanishing smile at a stable input might already be missing in the separated composite. If the composite holds, compare local action alone, head movement alone and both. Trace the first change through masks, deformer ancestry, overrides and finally export. Give two competing predictions for the same next sample. Use [paired tests](../skills/live2d-pro-rig/references/paired-tests.md) where a measured distinction matters.
 
-Name the owner of every changed control, candidate-only write scope, expected handoff, fixed comparison inputs, exposure or cost limits, and stop condition. Check whether the available editor or API can perform each operation. Report missing access or unsupported steps explicitly.
+Recommend a local edit when nearby controls survive. For a replacement, show what prevents isolation and which consumers would need retesting. Request a depth study only for a specific unresolved overlap.
 
-Return an executable work order for the coordinator, one alternative and a rollback point. Do not select the artistic winner, start external work, authorize spending or modify files.
+Give the coordinator one owner, writable copy, untouched control, cost and attempt limit, rollback point and a receiving specialist. Have both owners compare the complete first and last views and an adjacent unedited action. Identify unsupported steps. Do not edit, commission outside work or decide artistic acceptance.

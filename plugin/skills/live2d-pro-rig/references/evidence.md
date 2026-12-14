@@ -31,7 +31,7 @@ Check title, creator description and pinned corrections before adopting any coun
 
 ## Preserve decisions across sessions
 
-The coordinator owns one private project record. At entry, handoff and context recovery read the current goal, stop state, approved references, required range, rejected attempts and outstanding verification. Resolve changes against the latest explicit direction and actual files. A stored plan cannot resume a paused task. A reviewer receives only the evidence appropriate to their role.
+The coordinator owns one private record per commission. On a clean start, open a new record and isolate prior artwork, prompts, recipes, models and production logs. Read only the current mandate and authorized general methods. Never retrieve excluded references for comparison. Keep the blank first-read assignment independent of research and prior diagnoses. At entry, handoff and context recovery read the current goal, stop state, approved references, required range, rejected attempts and outstanding verification. Resolve changes against the latest explicit direction and actual files. A stored plan cannot resume a paused task. A reviewer receives only the evidence appropriate to their role.
 
 Capture a change as it becomes decision-relevant. Triggers include an interview decision or correction, a new reference with an observable mechanism, a failure that rules out an approach, a verified improvement or a reproducible technical limit. Consolidate related answers at the end of each round. Reconcile pending entries before a handoff. Skip repetitive status, untested tips presented as facts and raw conversation dumps.
 

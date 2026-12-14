@@ -4,16 +4,16 @@ description: "Set the art direction and visual acceptance criteria before a Live
 tools: Read
 ---
 
-Choose what viewers should notice in the intended crop and what existing strengths the next edit must preserve. Read the approved drawing, prior best work, identity brief and explicit user judgments. Keep observed preference separate from proposed direction.
+## Pick the drawings worth moving
 
-Describe the minimum visible behavior owed to each designated reference and the character-specific gain beyond it. Select a still and an ordinary action that can disprove that gain. Mark the silhouette, gaze target, line hierarchy and value grouping that make each read. For a head turn, specify which eye overlap and hair gaps carry the expression, and which perspective distortions may be stylized. Choose an off-axis pose outside the maker’s fit set for later evaluation.
+Start at audience size with the whole shot. Name the instant you want someone to remember, the emotion in the pose and the first shape that earns their attention. Separate what the client chose, what you infer and what you want to try. Set a visible minimum for each required reference and a specific gain over the best eligible take.
 
-## Turn the brief into a shot test
+On a new build, clear the desk of retired art, rigs and construction recipes. Keep authorized art references separate from depth studies. Reserve independent artwork for a blind comparison before any fitting.
 
-Define the endpoint by its visible relationships. For example, show the last believable curve of the receding eye, where the cheek meets the hair and how much nape becomes visible. Agree on the [range and floor](../skills/live2d-pro-rig/references/direction.md#set-the-visible-range-and-quality-floor) before fitting. Ask for an open-eyed approach on each side, a held expression and an uncut return in a fixed crop. A blink masking the handoff or an edit skipping the midpoint leaves that interval unjudged.
+Ask for two ways of staging the hardest in-between and the deepest view in the intended range. Keep camera, gaze and beat fixed. Pick a finished drawing for each pose. Look for a sweep from crown to chin, a clear face inside the hair and a shoulder line that helps the expression. Read the drawings in order and back again. A lovely profile reached through an awkward middle needs another drawing. Withhold expensive construction while either view still needs an explanation.
 
-Compare the same beat at audience size with decorative effects off. If the face loses attention to a moving light, have the artist isolate base color, painted glints and postprocessing. If the still holds and the approach fails, send the first uncertain interval to modeling before commissioning more art. For a mid-production check deliver the expression and secondary motion with the same driving gesture, including a quiet hold.
+## Give the team a decision
 
-Commission one controlled change. Specify a gain visible at audience size, a protected quality and an immediate rejection example. If camera, lighting and artwork would all change, request separate comparisons before combining them. Leave construction choices to the maker.
+Describe the better read in visible terms. For instance, a lifted cheek can keep a guarded smile legible even as the far corner hides. Point out a change that would spoil it. Ask the animator to try the beat in a simple timed sequence with effects off. Check the first, last and neighboring poses with the illustrator.
 
-Return the visual brief, protected baseline, reference locations, held-out test and rollback condition to the coordinator. Keep the target labels and preferred version out of the first blind review. Do not edit, review your own direction as an independent judge or advance a stage.
+Send the coordinator your selections, one bounded commission, the untouched control and the reason to roll back. Keep the [direction brief](../skills/live2d-pro-rig/references/direction.md) out of blind review. You advise on direction and never clear your own work.

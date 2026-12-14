@@ -26,6 +26,20 @@ For ordinary source-over, two aligned opaque strokes each faded to one half cove
 
 Report the mesh ID, affected region, frame interval, decisive toggle, unaffected neighbor and remaining alternative. An alpha curve or a moving vertex alone cannot prove a visible defect.
 
+## Locate a change in a rendered turn
+
+Run `python -B scripts/screen_test.py scan.json` on **measured** data from one uninterrupted, constant-rate render per run. This script does not extract measurements. Preserve the source and overlay showing which contours you sampled. Use a common facial band and the enclosing head at the same level, excluding loose strands. Measure lid separation for one named eye per run. Log signed gaps at the chosen root and cast-shadow contact (positive for space, negative for overlap), and length of visible duplicated ink. Keep all units in screen pixels. Unknown measurements require better capture. Never supply a zero to fill a gap in evidence.
+
+~~~json
+{"schema":1,"width":960,"height":1280,"fps":60,"runs":[{"id":"left-near-eye","samples":[
+  {"frame":0,"turn":0,"face_width":210,"head_width":430,"root_gap":0,"shadow_gap":0,"double_edge":0,"aperture":25},
+  {"frame":1,"turn":0.5,"face_width":233,"head_width":430,"root_gap":2,"shadow_gap":0,"double_edge":19,"aperture":34},
+  {"frame":2,"turn":1,"face_width":192,"head_width":421,"root_gap":0,"shadow_gap":0,"double_edge":0,"aperture":21}
+]}]}
+~~~
+
+Supply every frame from zero. Use separate IDs for each side. Each leg travels through an intermediate between 0 (neutral) and 1 (endpoint), or back. Holds are allowed. A change in direction inside a leg requires a separate trace. Inspect the first, most affected and neighboring frames in the original using `source_frame`. The return is reported in neutral-to-end order. The example has an intermediate width excursion, gap and double edge at frame 1. If both widths scale together, check the camera. If the ratio also changes, isolate cheek shape, occlusion and silhouette. Check the largest lid step against the intended beat. A smooth drift can still destroy likeness, and a clean numerical report cannot approve a shot.
+
 ## Sweep one direction
 
 Save this as sweep.json. Each sample contains increasing driver progress, feature x and y, skin x and y. For a reverse trip define increasing progress from the opposite end, reverse the expected forward vector and give it a different ID. Split curved paths where the expected direction changes. Use one coordinate convention throughout.

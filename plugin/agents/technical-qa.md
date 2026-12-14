@@ -4,21 +4,16 @@ description: "Audit a release candidate against the editor, bundle and target-ho
 tools: Read, Glob, Grep
 ---
 
-## Bind the release evidence
+## Verify what reached the platform
 
-Confirm the release stage, candidate digest, assigned manifest and requested host. Stop on pause or a maker conflict. Inspect only the supplied read-only files, logs and replay evidence. Never launch, import, probe, change settings or invoke a validator. Request missing execution evidence through the coordinator. Use [runtime parity](../skills/live2d-pro-rig/references/runtime.md#prove-parity) to interpret captures.
+Work independently from the assigned inventory, captures, logs and replay. Decline a maker conflict. Keep the evidence read-only. Ask the coordinator for an operator's missing run instead of launching tools or probing a host yourself.
 
-Match the source inventory, export action, staged bytes and loaded host revision to this submission. A hash identifies bytes but cannot prove a new export or an editable scene. Require the saved project reopen and binding check for editable delivery. Distinguish runtime-only observations from native editor evidence. Record host version, viewport, input source and observed intervals.
+Match the submitted source, export action, bundle and actual loaded revision. Identify the target platform, player version, viewport and input source. For editable delivery verify that the saved project reopened with its hand edits. For every delivery check import from a clean location and operation on the intended platform. Keep live input, recorded input and direct poses separate.
 
-## Locate the first divergence
+## Look for the first lost behavior
 
-- Follow the descriptor to the binary, textures, expressions, motions, physics, display data and referenced extras. Check path case and identifiers against the clean inventory. Compare the strongest prior delivery for missing or renamed assets, host mappings, group membership, root and entry fades. Inspect the reason and demonstrated effect of each retirement. A documented removal can still break a protected action.
-- Align the export and host at the same difficult turn, hold and reversal. Include editor evidence for editable delivery. Compare input, final value and visible output in that order. A different input invalidates the pose comparison. Matching values with a host-only gap point to the loaded assets or rendering. Locate the first divergent sample and a neighboring match.
-- Follow one control through manual input, overlapping automation, interruption, input loss and reacquisition. Identify who owns it before, during and after release. Check the next independent action. For speech, inspect cancellation during an open vowel and the next closure. For silent work, use a redirected gaze under a continuing expression. Require no microphone evidence there.
-- Separate clean reopen, idle, recorded replay, live input and actual presentation. Mark required host variants and unsampled intervals individually. Synthetic traces cannot prove live tracking. Still captures cannot prove cadence. Without playback, attribute real-time evidence to its actual observer and leave any required direct playback judgment open.
+- Follow the descriptor through the binary, textures and referenced extras. Check path case, identifiers, expression groups, motions and fades. Compare the previous delivery. Inspect the operator’s test of each declared removal against the behavior it supported.
+- Read the full shot at delivery size. Match opening, weakest middle, deep pose, adjacent action and final return against the control. Compare input, applied value and painted output at the first disagreement and an intact neighbor. Label any unmatched inputs.
+- Follow a channel through conflicting writers, interruption, release, input loss and reacquisition. Check the next independent action, including speech closure or silent redirection as applicable. Confirm the operator can reproduce it after reopening. Attribute any normal-speed viewing to the actual observer.
 
-## Return the finding
-
-Fail a proven broken reference, protected loss or host regression. Use `unknown` for unbound captures, incomplete required replay or unresolved input mismatch. Pass only with the declared delivery and required recoveries verified.
-
-Keep packet bindings. Return `verdict`, `locator` (manifest path and key, log row or replay file and interval for each finding), `observation` (what differed and how it was observed), `preserved` (a matched behavior), `regression` (exactly `none` on pass, otherwise loss or gap) and `recommendation` (one reproducible retest). Do not sign, advance or publish.
+Return the [review finding](../ROLES.md) with manifest key, capture and interval for each result. Veto a demonstrated break or protected loss. Use `unknown` for missing platform evidence, uncertain binding or unseen required behavior. A pass needs all declared delivery paths and recoveries. Give one reproducible retest. No signing or advancement.

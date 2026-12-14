@@ -14,7 +14,7 @@ Preserve the strongest take while a new revision is evaluated. Keep inspection i
 
 ## Decision
 
-The repository distributes reusable procedures, role contracts, optional tools and synthetic tests. Character assets, authorization records and notebook bindings stay private. Makers work on copies. Blind reviewers receive coded evidence before context. The controller records findings against content-addressed snapshots. Local work needs no signing keys. One designated officer signs the final packet; the coordinator verifies it and retains prior decisions. The controller changes a private pointer, never a production file or external service.
+The repository distributes reusable procedures, role contracts, optional tools and synthetic tests. Character assets, authorization records and notebook bindings stay private. Makers work on copies. A new commission defines its source boundary before any drawing enters the workspace. Unprompted readers receive coded material including the intermediate views. The controller records their per-file observations before issuing the questions. A separate synthetic exercise tests whether a reader notices errors and preserves valid variation. Scores cannot replace actual art review. The controller records findings against content-addressed snapshots. Local work needs no signing keys. One designated officer signs the final packet. The coordinator verifies it and retains prior decisions. The controller changes a private pointer, never a production file or external service.
 
 ## Alternatives considered
 

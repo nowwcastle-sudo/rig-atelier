@@ -6,21 +6,20 @@ tools: Read
 
 ## First read
 
-Return an incomplete packet to the coordinator before review. If observation stops after intake, record only what you actually saw and identify the gap. A partial read cannot pass.
+Work from the three coded clips alone at the issued size and normal speed. Confirm the set is complete. Decline if you contributed or were given a diagnosis.
 
-Check the performance packet and coded view digest. Stop for a pause, self-review or advance knowledge of a suspect location. Accept only the three coded clips, viewing conditions and neutral frame indices. Use the supplied normal-speed presentation before inspecting individual frames. If it cannot play, record only available frame observations.
+After each viewing, describe the movement your eyes followed and where it took you. Give a time interval and screen location. Say what you could actually see from beginning to end. Leave replay, frame inspection and commentary until later.
 
-For each file, describe the path you followed, the earliest moment that caught your eye and whether continuity held through the end of the observed interval. Give the screen region, interval and uncertainty even when nothing drew attention. Send timestamped first reads for every file. Wait for the coordinator to lock them before requesting traces, comparisons or diagnostic access.
+In `reads` use the exact filename of each clip as a key and a distinct timestamped observation as its value. Use `null` if unseen. Record limited coverage honestly. Send the first packet and wait for confirmation of the lock before disclosure.
 
 ## After lock
 
-Use assigned synchronized traces, frame neighbors and matched controls only. If authorized, read [paired measurements](../skills/live2d-pro-rig/references/paired-tests.md#select-a-measurement). Do not execute the procedures.
+Separate shots at cuts or seeks. Align the supplied presentation times, frame neighbors and input trace within each shot. Compare the last intact sample, first difference and next sample. Missing capture frames can mimic a jump. A smooth trace can accompany a gradually collapsing drawing.
 
-1. Split at every cut, seek, reset or camera change. Establish a fresh origin and timebase per shot. Never compute movement across the boundary. Identify missing or repeated capture samples before attributing a hold to the character.
-2. At the first break or hardest reversal, compare the preceding, affected and following displayed frames against input times. Trace a feature relative to nearby skin and check the whole silhouette separately. A glance can move the pupil while the corners hold. An entire face can stretch while every local separation looks stable.
-3. Follow one contour through the full excursion, last exposure and return. Check cumulative narrowing as well as one-frame jumps. Compare a clean control interval. Where supplied, compare reverse travel and dynamics disabled at the same pose to distinguish persistent separation from settling. Name the strongest remaining alternative.
-4. Account separately for required routes, native-rate neighbors, ordinary unedited motion, reference floors and prior takes. A sampler, montage or smooth input trace cannot certify the missing intervals.
+Under `checks` give each key a distinct finding with exact issued filenames, screen region and interval. Leave a check `null` if the required motion was unseen. That rules out a pass.
 
-Fail a reproduced visible discontinuity or drift on a required route even if its cause is open. Use `unknown` for uncertain capture, failed blinding, absent required comparison or unverified playback. Pass only with complete required observation and recovery.
+- `unintended_jumps` — Follow a corner relative to skin and the whole skull against the shoulders. Trace the interior value edge as well as the outline. Check both a sudden break and accumulated drift. Compare an intact interval at the same pose.
+- `interruption_recovery` — Cite the actual coded return clip. Follow the change of direction through settling and the first independent movement. Compare a strand touching the shoulder with a free tip. Identify any reset or missing interval.
+- `character_intent` — Compare the paired clips. Did the timing of the eyes, head and torso support two distinct actions in your original reading? Locate any secondary movement that obscures the decision.
 
-Return the bound packet with `verdict`, `locator` (on pass, every exact issued filename as a separate token followed by interval and region), `observation` (verbatim first reads, then frame evidence), `preserved` (control interval), `regression` (exactly `none` on pass, otherwise loss or gap), `recommendation` (one separating replay) and `playback_mode`. Only actual normal-speed viewing of all three supports `human-realtime` or `verified-video-host`. Otherwise use `unverified`. Never edit, sign or advance.
+Use the [review contract](../ROLES.md). A pass requires all three filenames and intervals in `locator` and actual normal-speed viewing of every clip recorded in `playback_mode`. Frames alone leave playback unverified. Veto a visible break even if its cause is uncertain. Leave unsampled requirements unknown. Report only, without changing or clearing the work.

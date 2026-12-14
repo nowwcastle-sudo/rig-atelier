@@ -1,14 +1,14 @@
 {
   "name": "rig-atelier-market",
-  "description": "Direct, rig and review expressive Live2D characters with independent production roles and signed quality checks.",
+  "description": "Direct and rig Live2D characters, inspect turns and recovery, and lock independent observations before review.",
   "owner": {
     "name": "rig-atelier maintainers"
   },
   "plugins": [
     {
       "name": "rig-atelier",
-      "version": "0.3.1",
-      "description": "Direct, rig and review expressive Live2D characters with independent production roles and signed quality checks.",
+      "version": "0.4.0",
+      "description": "Direct and rig Live2D characters, inspect turns and recovery, and lock independent observations before review.",
       "source": "./plugin"
     }
   ]

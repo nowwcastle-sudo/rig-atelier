@@ -1,5 +1,9 @@
 # Keep features attached while they act
 
+## Separate expression from a change of identity
+
+Start with the full portrait. Mark the first view where the person looks broader, younger, hollow or suddenly alert. Include the reverse pass. In the same render compare exposed cheek width to the head at a fixed anatomical band, then inspect brow-to-lid spacing, iris coverage, cheek pressure and the cheek-to-chin line. Hold gaze constant while turning. Next hold the turn and shift gaze. Compare the opening at adjacent frames with the eye corners attached to skin. An eye may change shape naturally through perspective. A simultaneous jump in iris coverage and outer-corner position needs a different repair from an intentional blink.
+
 ## Locate the first wrong transform
 
 A useful authoring hierarchy runs from torso weight through a neck pivot and head roll into common face X/Y transport. Give each eye, nose and mouth a local perspective layer under that transport. Put gaze, lids and speech below local perspective. Let the skull carry the roots of the hair. Give the ear, jaw and neck shadow their own overlap timing. Keep existing hierarchies if they already achieve these responsibilities.

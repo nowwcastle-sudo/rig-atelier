@@ -1,8 +1,8 @@
 {
   "name": "rig-atelier",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "license": "MIT",
-  "description": "Direct, rig and review expressive Live2D characters with independent production roles and signed quality checks.",
+  "description": "Direct and rig Live2D characters, inspect turns and recovery, and lock independent observations before review.",
   "author": {
     "name": "rig-atelier maintainers"
   }

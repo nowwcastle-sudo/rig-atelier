@@ -4,13 +4,15 @@ An independent production toolkit for Live2D Cubism characters. A coordinator ro
 
 **Start with the [skill](../plugin/skills/live2d-pro-rig/SKILL.md)** · [20 roles](../plugin/ROLES.md) · [Review controller](../plugin/CONTROL.md) · [Glossary](../GLOSSARY.md) · [Architecture decision](../docs/adr/0001-public-toolkit-private-reviews.md)
 
-## Try a small repair
+## Start a production
 
-Ask for a bounded diagnosis, for example:
+For a clean start, give the coordinator an empty private workspace, a new brief and the intended output. Define which inputs are allowed before commissioning the master. Compare the full character at its real viewing size before fitting individual parts. Set aside one independent view. The [direction guide](../plugin/skills/live2d-pro-rig/references/direction.md) describes the first drawing decision.
+
+For a revision, ask a focused question.
 
 > The mouth drifts on a three-quarter turn. Compare the head-only, speech-only and combined cases. Keep the strongest existing smile. Give me the first failing pose, one reversible intervention and the held-out test. Do not edit anything yet.
 
-Begin exploration with the selected drawing and intended viewing size. Reserve an independent angle for formal comparison. Record any external quality floor separately from the improvement you want to demonstrate. Preserve the strongest prior take when available. Try the same line with two different intentions, or one silent event with different reactions. Check the interruption and return before multiplying expressions. The [evidence workflow](../plugin/skills/live2d-pro-rig/references/evidence.md) supports offline records and ongoing NotebookLM capture when authorized for that project.
+Begin exploration with the selected drawing and intended viewing size. Reserve an independent angle for formal comparison. Record any external quality floor separately from the improvement you want to demonstrate. Within an authorized revision, preserve the strongest accepted take. Try the same line with two different intentions, or one silent event with different reactions. Check the interruption and return before multiplying expressions. The [evidence workflow](../plugin/skills/live2d-pro-rig/references/evidence.md) supports offline records and ongoing NotebookLM capture when authorized for that project.
 
 ## Install
 
@@ -33,8 +35,8 @@ To install directly from GitHub, replace the local marketplace path with the rep
 ## What runs
 
 - The skill and roles work as local instructions. They do not ship an editor, art, model weights, commercial references, agent subscriptions or a connected notebook.
-- The five helpers in [scripts](../plugin/skills/live2d-pro-rig/scripts) handle model reference checks, pose planning, temporary Editor parameter probes, motion traces and paired sweeps. Editor probes need a running Cubism Editor with [external application integration](https://docs.live2d.com/en/cubism-editor-manual/external-application-integration/) enabled, a matching modeling document, local connection approval and Python `websockets>=15`. Verify the available methods and port in the installed edition. No active editor is required to use the written procedures. The remaining helpers work offline.
-- The optional controller takes snapshots and locks decisions to file hashes. The clean cycle uses two visual judgments, three acting judgments and two release checks. Only unchanged media and conditions may carry within that cycle. Local reviews need no keys. The release step verifies one authorized OpenSSH signature on the packet covering the frozen assets and recorded findings. This is an internal approval, never an upload command.
+- Use the [offline diagnostic tools](../plugin/skills/live2d-pro-rig/references/paired-tests.md) to locate changes in feature transport, timing, face proportions, contact and doubled edges. The screen test reads measurements supplied by the operator. It cannot detect defects in an arbitrary movie by itself. The [scripts](../plugin/skills/live2d-pro-rig/scripts) also cover model references, pose planning and temporary Editor probes. Editor probes need a running Cubism Editor with [external application integration](https://docs.live2d.com/en/cubism-editor-manual/external-application-integration/) enabled, a matching modeling document, local connection approval and Python `websockets>=15`. Verify the available methods and port in the installed edition. No active editor is required to use the written procedures. The remaining helpers work offline.
+- Run a [blind rehearsal](../plugin/skills/live2d-pro-rig/references/calibration.md) with synthetic faults and intact examples. In managed review, the controller locks each reader's separate observations on coded files before issuing their decision form. The visual evidence includes a turn sheet with intermediate and return poses. Reviewers inspect actual playback for motion. The clean cycle uses two visual judgments, three acting judgments and two release checks. Only unchanged media and conditions may carry within that cycle. Local reviews need no keys. The release step verifies one authorized OpenSSH signature on the packet covering the frozen assets and recorded findings. This is an internal approval, never an upload command.
 - Use Python 3.12+, FFmpeg and OpenSSH for the full test suite. No paid tool or account is needed. The tests use synthetic files and throwaway keys. No input from the artist’s project is accessed. Run `python -B -m unittest discover -s tests -v` from the repository root.
 
 ## Boundaries

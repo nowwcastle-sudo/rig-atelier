@@ -1,39 +1,41 @@
-# From layered art to a stable neutral
+# Draw the shot before cutting it
+
+## Select the drawing
+
+Read the face first at its actual display size. Identify what makes the character recognizable through a smile, disappointment and a quiet wait. Trace the rhythm of lid and brow, the distance from nose to mouth and chin, the slant of the smile, the outer mass of the hair and the open spaces around it. Record a characteristic asymmetry the rig must keep.
+
+A single illustration can be enough. Draw the important intermediate pose and endpoint as quick whole-head studies from that drawing. Include the neck and shoulders. Decide which eye corner disappears first and what replaces the far cheek edge. Flip between front and oblique at the same scale. Reject a convincing local detail if the whole view feels wide, vacant or like another person. A new study may be used for fitting or for an independent check, never both.
+
+When generating a new illustration for a rig, specify the camera, silhouette, expression, material and crop in plain visual terms. Keep hair tips, crown and shoulder contacts in frame. Do not use labels, panels, effects, extreme perspective or a pre-baked wink to disguise a difficult neutral. Separate the deliverable art from the annotated cut plan.
 
 ## Separate by motion, occlusion and light
 
-Keep the editable painting. For PSD import use a separate RGB, 8-bit-per-channel copy with a known color profile. For existing layers preserve their native layout. Record canvas bounds and orientation. Flatten unsupported effects on a copy only after checking the mixed color against the master. Give a cast shadow its caster's movement and its receiver's mask.
+Keep a layered master. For PSD import prepare a distinct RGB 8-bit copy with the original canvas and color profile. Choose cuts by the movement or occlusion they enable. An existing rig can start from a verified saved revision. Test the smallest change before replacing hand work.
 
-| Reveal test | Paint behind the visible area | Keep together |
+| Moving edge | Extend the hidden drawing | Witness of correct motion |
 |---|---|---|
-| Fringe lifted and head turned | Forehead, brows, temple, scalp tone, inner hair and ear rim | Root with scalp, moving shadow with its caster but clipped to the receiver |
-| Half blink and gaze held sideways | Complete iris and whites under both lids, inner corner fill | Lashes with the closing lid, opening mask with the lid contour |
-| Smile and first mouth opening | Clean skin under the resting seam, oral cavity, upper teeth and tongue behind one aperture | Tooth origin with upper jaw, bottom lip and chin response with opening |
-| Head tilt, shrug and body twist | Neck under chin, collar backing, upper straps and knot base | Knot with garment, strap shadows follow the straps within the cloth mask |
-| Hand crosses cheek or prop | Uninterrupted cheek, fingers behind the object, cuff lining, back of the visible prop | Sleeve to arm, grip to hand, contact effects to the relevant surfaces |
-
-Inspect hidden paint by removing the front part. Reveal the intended extremes and an intermediate diagonal, then add only enough overscan for the observed path. A transparent margin around an unpainted hole fixes nothing. When painting missing content, match taper, hue and shadow density against the chosen original at target size.
+| Fringe and temple | Scalp, skin above brow, ear insertion and nape | Hair and cast move together while the shadow stays on the receiving surface |
+| Lid and gaze | Whites, iris, pupil, lower and upper lines, closed lid and skin | The aperture reveals the iris without squeezing it into a line |
+| Lips and jaw | Resting skin, lip lines, cavity, teeth and tongue where required | A single opening seals even if the corner stays raised |
+| Turn and shrug | Under-jaw shadow, neck, lapel, knot seat and strap roots | The collar follows the torso while the neck can turn above it |
+| Hand and prop | Complete cheek, wrist, sleeve and hidden object edges | A hand can release without removing a slice of the face |
 
 ## Register alternate views before cutting
 
-On a copy of the rig temporarily hide the hair and its cast shadows. Check both turns and pitch changes against a contrast field. Follow the scalp through the temple, ear insertion and nape. Resolve gaps and folds on the exposed skin. Restore the original visibility in stages and repeat the same reversal.
+Treat a generated part as a proposal. Match the local anatomy at the cut and verify a landmark outside the fit. Trace a point from source canvas to crop, model canvas, atlas texel and UV and back. Identify characters' sides separately from screen sides. Reject a cut that needs independent resizing of both eyes to fit.
 
-When an oblique drawing reveals useful material, keep the framing and compare landmarks around the intended cut. A matching eye does not establish the placement of the ear. A hairless version can supply a missing contour or hidden paint. Treat invented anatomy as a proposal. Verify it against the silhouette, independent views and the motion of adjacent parts. Keep the existing acting controls alive under any insert.
+Keep original visible opaque pixels when they match the pose. Preserve new hidden paint separately. Avoid sampling the already mixed color of blush, soft edges or cast shadows twice. Inspect near-opaque interiors and partially covered edges on light, dark and saturated fields. Repair the affected fringe without hardening intentional soft coverage.
 
-For a displaced cutout trace an identifiable point from the source through crop offset, canvas placement, atlas texel and UV, then back to the drawing. Check a second point off the seam and a third outside the fit. Keep screen side and character side explicit. Do not center each cutout independently. If a new registration improves the seam but changes the held landmark or the face, reject it.
-
-At each approved view, preserve original pixels on confidently matched, visible opaque regions. Exclude mixed pixels at soft edges, reflected light, blush and cast shadows. Copying their already composited color onto a moving layer can apply the effect twice. Track newly drawn reveals separately. A lock may span layers, but its exposed outline needs one traceable owner at each pose. Test the [visible handoff](paired-tests.md#isolate-a-visible-edge) wherever that owner changes.
+Temporarily hide hair and its shadows on a copy. Check both turns and changes of pitch. A hairless drawing can help restore the scalp, ear and nape. Do not transfer a second face over live controls. Restore the tied mass, sparse fringe, moving locks, shadows and ornaments in stages under identical input. At each step toggle the incoming and outgoing surfaces independently using the [edge test](paired-tests.md#isolate-a-visible-edge).
 
 ## Prove the import
 
-- Reassemble the neutral with all automatic inputs off. Alternate original and reconstruction under identical scale and color settings. Use a high-contrast background as well as dark and light ones to distinguish fringe contamination, uncovered pixels and clipped paint.
-- Hide and reveal each suspect layer on its own. A pale halo that travels with the foreground points to edge color. A hole that follows an extreme suggests insufficient hidden paint. A hard internal edge that changes at one point in a turn suggests a mask or order transition.
-- Preserve stable part IDs on reimport. Test one changed group on a versioned copy. Compare canvas position, margins, parent, keyforms, mask membership, opacity, draw order and atlas assignment. A successful import can still replace the wrong part when duplicate names exist.
+Reassemble neutral with automatic inputs disabled. Alternate it against the selected master at the same scale, then isolate the face, hair, bow and shoulders. A pattern on a moving piece must belong to that piece. A clean neutral can conceal two copies of an outline. Hold the body and turn the head, then reverse the ownership.
+
+Keep stable IDs on reimport. Compare the changed group on a copy with the previous version. Check positions, margins, parents, keyforms, masks, order, opacity and packed textures. If a neighboring item changes, restore the copy and isolate the cause.
 
 ## Place the mesh around the failure
 
-Use vertices at contour bends, compression zones, corners of the eye and mouth, part junctions and narrow tips. Add interior support for volume. Check the first opening, midpoint and extreme in wire and painted views. Long narrow triangles that flip near the lip corner call for local edge redistribution. If increasing density leaves the contour unchanged, return to the deformer, source paint or mask.
+Place vertices on changes of curvature, narrow tips, pressure points and shared edges. Support thickness on the inside. Inspect nearby keys and in-between poses for a fold, exposed transparent margin or a thin stretched triangle. More vertices cannot move an unchanged contour.
 
-Budget atlas space by the largest on-screen footprint. Test the turn at source resolution before raising texture density. Compare one eyelash and a fine hair tip over light and dark backgrounds at both resolutions. A packed-only rim calls for inspection of padding, alpha convention and sampling. Keep transparent edge color local to its island. Never threshold every soft edge or sharpen a flattened composite to fix a moving seam. For a texture-only substitution verify the original layout and normalized UVs. A changed cut, mask or packing invalidates the previous substitution.
-
-Move to expressive posing only when neutral reconstruction, visibility and attachment hold. Save the most revealing comparison as a regression view.
+Fix visible geometry before increasing texture density. Test one close lash and a distant hair tip across resolutions. For a packed-only rim inspect padding, sampling and alpha convention. Extend RGB locally within its own island. Keep the original layout and normalized UVs when substituting denser textures. Regenerate the substitution when the source cut, coverage or packing changes.

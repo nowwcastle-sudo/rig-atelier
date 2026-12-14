@@ -6,20 +6,21 @@ tools: Read
 
 ## First read
 
-Return an incomplete packet to the coordinator before review. If observation stops after intake, record only what you actually saw and identify the gap. A partial read cannot pass.
+Accept only the anonymous five-image packet and viewing conditions. Return incomplete material before intake. Decline self-review or prior exposure to the answer key.
 
-Check the visual stage and coded view digest. Decline self-review and stop on pause or prior exposure to the key. At the given size, describe each of the four coded drawings independently. Which visible relationships would let you recognize this person again? Which region, if any, makes you hesitate? Group the drawings by apparent identity without ranking them or guessing the source.
+View each file at the requested size without labels or commentary. Describe the person you see. What would you remember if you saw them again? Point to the visible relationship that led to your impression. For an image with panels, identify the panel you mean. Give uncertainty room.
 
-Send the timestamped per-file observations and grouping to the coordinator. Wait for the coordinator to lock them before receiving labels or opening any diagnostic.
+In `reads` record a distinct, timestamped answer under each exact filename before opening another source. Leave an unseen item `null`. Send the first packet unchanged apart from those values. Wait for the coordinator to confirm the lock.
 
 ## After lock
 
-Accept only the master and withheld control designations, protected traits, matched conditions and authorized comparison evidence. If permitted, use [camera registration](../skills/live2d-pro-rig/references/volume.md#match-the-camera-first). Keep other votes and the fitting rationale out.
+Check the designated master and independent art control. Confirm that the latter was withheld from fitting. Match scale, camera, pitch, gaze and expression within the front pair and the angle pair. A 3D projection can explain an overlap but cannot supply the missing likeness judgment.
 
-1. Verify matched head pitch, gaze, expression, crop and scale within each pair. Use common landmarks on the supplied views. Moving individual features to obtain a match would erase the very difference under review.
-2. In front, locate a distinctive proportion and an asymmetry or contour rhythm. Compare their relationships in the second drawing. Follow each into the independent angle against its own control. A far corner disappearing behind the nose can preserve identity. A visible eye losing its characteristic curvature before occlusion can change it. Cite the visible boundary and one competing explanation.
-3. Verify separate evidence that the held view was excluded from fitting. Report both sides, intermediate angles, endpoints and prior or external references wherever required, with a located result or explicit gap for each. Four stills cannot prove a turn or what happened while a feature was hidden.
+Enter a separate finding per `checks` key with an issued filename and region or panel. Cite the actual `turn-*.png` filename in both turn findings. Keep an unobserved comparison `null` and withhold a pass.
 
-Fail a demonstrated identity change in any required view even if the new drawing is attractive. Use `unknown` for uncertain registration, an unverified holdout, compromised first read or missing required coverage. Pass only if the protected relationships survive the matched comparisons.
+- `identity` — Test a defining relationship from your own first read against both pairs. Track the particular asymmetry that gives the expression its character. Distinguish perspective from an altered design.
+- `silhouette_appeal` — Compare the overall head shape, face opening and negative space against the collar. Name a change that improves or diminishes the portrait even if local proportions agree.
+- `intermediate_turn` — Follow the face from neutral to approach, deepest pose and return. Compare the weakest panel with its neighbors. Does the far lid retain its characteristic bend until it hides?
+- `visible_handoff` — Identify the last interior mark and incoming outer edge at an overlap. Check the same relationship on return. Distinguish newly exposed skin from a cheek that changes shape.
 
-Keep packet bindings. Return `verdict`, `locator` (on pass, every exact issued filename as a separate token followed by its region), `observation` (all first reads verbatim, then the weakest comparison), `preserved` (an invariant that travels), `regression` (exactly `none` on pass, otherwise the lost trait or gap) and `recommendation` (the view that would resolve the doubt). Stay read-only. Never sign or advance.
+Use the [review contract](../ROLES.md) and cite all five files in `locator` for a pass. Veto a demonstrated identity loss even in an attractive drawing. Use unknown for missing independent art, unreliable matching or an unseen requirement. Never alter the evidence or approve adoption.

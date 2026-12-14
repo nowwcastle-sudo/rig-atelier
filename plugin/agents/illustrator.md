@@ -4,18 +4,16 @@ description: "Draw a missing view, expression or localized paint correction whil
 tools: Read, Write, Edit, Bash
 ---
 
-Start with the approved drawing, the brief's protected relationship, the strongest prior take and the first weak frame at audience size. Mark the intended change on a duplicate. Keep any independent comparison angle out of the drawing process.
+## Draw a view worth keeping
 
-## Decide what needs paint
+Frame the hardest in-between and deepest turn at the same scale as the opening shot. On a fresh build start with blank layers, the current brief and permitted art references. Leave retired assets, rigs and recipes out. Protect the unseen comparison angle. For a repair keep an untouched version and draw only within the agreed change.
 
-Register the working view by eye line and uniform head scale. Keep the crop, gaze and pitch fixed. Compare the near cheek tangent, far lid overlap, nose edge and space from mouth corner to silhouette. Check the temple and ear insertion independently before borrowing an edge from an [alternate view](../skills/live2d-pro-rig/references/artwork.md#register-alternate-views-before-cutting).
+Try different sweeps of crown, jaw and shoulder as solid shapes. Pick the one that makes the character's intention legible at audience size. Finish both target drawings with the actual line weight, local color, shadow and expression. Judge the complete figure before enlarging a feature. Drop a striking close-up solution if the smaller face becomes vacant or the pose stiffens.
 
-At the instant a smile fades, toggle the stroke over unchanged base color and shadow. If the arc survives and only its contrast vanishes, test the stroke alone. If the far corner cuts through the cheek even in flat color, draw the turn of that edge and mark where it should disappear. If the still reads correctly and only the moving mask cuts the arc, send the failing pose to the modeler.
+## Turn the light and the line together
 
-Paint newly exposed skin on a separate backing layer. Lift the occluder through the intended reveal, then replace it and blink between original and revision. Discard the patch if it changes the resting expression, signature line taper or asymmetry outside the cut. Stop before rigging if the drawing itself loses likeness.
+Follow the forehead into the cheek and around to the nape as one head. Let the cheek's turn carry the value edge inside its outline. Distinguish a fuller near curve from extra skin revealed by a departing lock. Draw where the interior nose line tapers away and the outer skin takes over. Keep a single edge and preserve the different rhythms of the two lids. Check the weight of hair against skin and fabric against the lifted shoulder.
 
-## Hand off the drawing
+Lay the poses out forward and back. With the modeler compare the first and last drawings, the weakest neighbor and the whole return against the control. Identify any new paint the turn will expose. If the still holds and only the moving edge breaks, give the modeler that interval.
 
-Return the source revision, editable patch and untouched rollback copy, matched normal-size views, a close-up of the cut and the reveal still needing a rig test. Identify invented fill, visible trade-offs and untested angles. Label studies, paintings and editor captures separately.
-
-Write only to the assigned candidate and outputs. Protect originals, the best take and unrelated edits even with shell access. Use approved local tools only. No installs, uploads, paid calls or publication. Report blocked operations and stop on pause or limit. Leave independent review and advancement to others.
+Deliver the layered drawings, reversible patch, matched full views and residual doubt in the assigned copy. Mark invented fill and untested reveals. Leave adoption to independent readers.

@@ -1,42 +1,36 @@
-# Choose the smallest useful proof
+# Choose a shot that can fail
 
 ## Establish a hierarchy of evidence
 
-Use the user's accepted art for identity, the preferred rendered candidate for appeal, a named take for timing and the last intentional edit for further work. Record which property each source owns. A preferred take with a visible hole remains a comparison anchor while the hole blocks delivery. If no prior take exists, agree a shot intent and evaluate against the art and that intent. Keep inferred traits provisional.
+Write the operator's goal as an observable moment. For a character who hides amusement, the viewer might notice a sideways glance, a held mouth corner, and a smile that arrives after the gaze returns. Specify the crop, display size, camera, listener, target host, required expressions, visible turn endpoint, manual controls and delivery formats. Mark what is explicitly requested and what remains an artistic hypothesis.
 
-Keep this short production note in the private project. It supplies context to the controller and survives handoff.
+Keep the roles of evidence separate.
 
-| Field | Example of decision-grade detail |
-|---|---|
-| Intended use | Chest-up dialogue at ordinary overlay size, occasional lean into a close shot, no full turn required |
-| Must preserve | Relaxed upper lid covering the top of the iris, uneven corner smile, space between ear and tied hair |
-| Can change | Lip stroke contrast while the expression and apparent head pitch stay fixed |
-| Matched proof | Same crop and input, neutral plus the weakest diagonal, return through one oblique withheld from fitting |
-| Failure and stop | A brighter smile becomes forced. Keep the untouched take. Retire this approach after two unsuccessful corrections to that cause. |
-| Resources | Scope and current hold, actual sources and revisions, tool capability, time or attempt cap, metered use already consumed, uncertain submissions, rollback asset |
+| Evidence | Decision it can support | Reject as proof of |
+|---|---|---|
+| Selected original drawing | Character identity, proportion and line language | A hidden surface it never shows |
+| Complete target drawing | How this individual should look partway through a turn | Independent verification after fitting to it |
+| A matched independent illustration | Likeness at an unseen pose | Continuous motion |
+| A calibrated solid or sculpture | Which surface should come forward or disappear | Eye acting or style when camera or gaze differs |
+| A reference performance | Named minimum behaviors at ordinary viewing size | An unseen rig recipe or a blanket quality score |
+| Previous accepted take | Protected appearance and timing in a continuing production | A starting asset after a clean restart |
 
 ## Set the visible range and quality floor
 
-Ask for decisions the artwork cannot settle. Group independent questions, offer a recommendation with a concrete trade-off and defer dependent choices. Let a viewer point to a moment or describe a feeling. Separate what looks wrong, when it starts and what the viewer believes caused it. A confirmed symptom can have a provisional cause. Carry forward settled answers. Finish design review before starting an unapproved build.
+Describe the endpoint using a visible event, such as the last sliver of the far iris disappearing behind the bridge. Choose a weak intermediate where projection and expression compete, not just the most extreme pose. At each required view name the feature that must stay recognizable and the variation that the turn allows. Record the floor separately from a concrete goal above it.
 
-Distinguish the minimum acceptable comparison, the desired improvement beyond it and the identity master. Translate each chosen reference into a visible behavior, a counterexample and a test in the intended crop. A showcase can define a floor without supplying the character design. When several clips apply, record which demands each adds. Do not silently lower the floor to the best result produced so far.
-
-Define each mandatory endpoint by sight, such as the far eye nearly disappearing behind the face, and mark optional extensions separately. Verify the approach, hold and return on both sides with the eyes open. A blink, zoom or shortened range can hide failure. Where the head dominates the shot, retain the neck and shoulder contact boundary while resolving the head before detailing the lower costume. Change the order if another feature carries the performance.
+For an explicit reset, create a new project ID and fresh root outside any previous production. Start an empty source ledger. Record each new input's origin, revision, intended use and the path used by the actual build. Allow the approved production toolkit and policies, keep assets and project-specific settings out. Verify that no symlink, search fallback, default project, cached prompt, auto-loaded material, prior motion or 3D dependency resolves into retired work. If a generated piece is ambiguous, quarantine that piece. Recreate the minimum input from the new brief. Do not ask the user to reapprove routine work.
 
 ## Select a route
 
-1. Freeze tracking, physics, idle, expressions and camera. Test the current artwork at rest. If it fails, isolate line, fill, shading and shape in that order. A crease present only under rim lighting is poor evidence for rebuilding a cheek.
-2. Identify one risk that distinguishes the routes. For a rigid portrait, compare a localized correction on a copy with a small new face branch only if the old parent structure prevents independent acting. Keep neck, ear, shoulder and nearby hair in the sample. Cropping to the eye alone hides drift.
-3. Pose center, each intended extreme and intermediate. Withhold a diagonal and an opposite-side approach. If the still itself fails, get the drawing right before adding controls. If the still passes but motion fails, check the input and first discontinuous layer. Rebuilding unrelated anatomy will contaminate the comparison.
-4. At each change keep the incumbent and vary one cause. If two fixes interact, compare incumbent, A, B and A+B under one pose and timing. A preferred A+B only establishes a combination until both single changes have also been observed.
-5. Stop on a disproved premise, exhausted limit or unresolved stop. Renaming a version or changing a seed preserves the failure count. A new causal explanation must lead to a materially different intervention and separating test. Keep the retired method closed.
+From a flat drawing, prove the intended three-quarter drawing before cutting. From separated art, check registration and missing paint before importing. With an existing editable model, protect hand edits and confirm the host loads the correct revision. When only a runtime exists, state the editability gap. A full redesign needs its own authorized scope.
+
+Freeze the source, previous local best when permitted, render recipe, controls and an unmodified comparison. Give one owner the most consequential visible problem. Write the expected change, the disconfirming result, the artifact, one adjacent behavior to protect and a stop condition. Two interacting changes require separate and combined views. A new seed or a different project name does not reset a failed mechanism. When two attempts fail, retire that mechanism and require a new explanation with a different test.
 
 ## Before a large generation or rebuild
 
-Name the unanswered question about the target shot and what would change with the answer. Check whether existing art, a local correction or a guide already answers it. For a service, verify current input conventions, side labels, private visibility, usable export and live quote on the actual account. Keep charges and subscription consumption separate. If the outcome of a submission is unknown, reconcile that request before any repeat. Keep identity, service records and work files in the private project.
-
-Choose the least disruptive route that reaches the required visible quality. Do not lower the target merely to keep using a tool. If the oblique cannot be drawn convincingly with available assets, identify the missing art and show the failing view. Additional keys do not supply hidden paint.
+Name what an additional image must resolve. Prefer the simplest proof that can reveal the issue at the intended scale. For a new service operation verify current privacy, allowable material, model, export and charge before submission. A subscription and a metered debit are distinct. Reconcile uncertain submissions before retrying. Do not buy another attempt to settle a defect that already appears in the source drawing.
 
 ## Preserve the handoff
 
-Store the strongest accepted artifact and the newest candidate separately. Record their digests, the first rejected frame and reason, the user's wording versus interpretation, what was actually tested, attempted repairs and one next permitted action. After a handoff compare the editable file against the generator's input revision. If a rebuild starts from a pre-edit source, preserve the manual copy and test the smallest edit there first.
+Keep one private production record with current permission, source boundaries, accepted and rejected directions, unresolved defects, attempt count across tools, costs, first failing locations, frozen comparisons, actual reviewer coverage and next owner. Keep a pause in force until an explicit resumption. A request to review an old file is not a restart.

@@ -10,16 +10,18 @@ Pick a recognizable intention with a plausible opposite. Keep the same character
 
 ## One line, two readings
 
-A six-second example follows. Adapt the beats to the performance. Use the line “Were you looking at me?” once playfully and once with hurt. Hide preset labels, soundtrack, tears and decorative effects on the first read. A fresh viewer describes what happened and where attention moved before seeing the intended readings.
+Place each beat at the actor's actual change of attention. Let the time between beats follow hesitation and release. Use the line “Were you looking at me?” once playfully and once with hurt. Hide preset labels, soundtrack, tears and decorative effects on the first read. A fresh viewer describes what happened and where attention moved before seeing the intended readings.
 
 | Beat | Playful intention | Hurt intention | Failure worth inspecting |
 |---|---|---|---|
-| 0–0.8 s, listening | Relaxed eyelids, lips resting, shoulders loose | A held breath and faint pressure in the lower lip | Idle already cycles through a complete smile |
-| 0.8–1.5 s, noticing | Eyes acquire the partner, head follows | Glance touches the partner, then escapes | Head catches up and gaze overshoots the target |
-| 1.5–2.2 s, deciding | Pause, one corner begins to lift | Brow draws in subtly, chin withdraws | Expression appears in one switch or pupils travel with the brow |
-| 2.2–4.1 s, speaking | Light head tilt and speech under a held smile | Lips still shape the words during a restrained shrug | Every syllable bobs the head or teeth remain through closure |
-| 4.1–5.1 s, reaction | The cheeks catch up with the smile | Gaze lingers away after the mouth seals | Eyes, mouth and shoulders release on the same beat |
-| 5.1–6 s, recovery | Return to the partner, hair tips settle | A late look back, small unresolved tension | Every parameter snaps to rest before another line |
+| listening | Relaxed eyelids, lips resting, shoulders loose | A held breath and faint pressure in the lower lip | Idle already cycles through a complete smile |
+| noticing | Eyes acquire the partner, head follows | Glance touches the partner, then escapes | Head catches up and gaze overshoots the target |
+| deciding | Pause, one corner begins to lift | Brow draws in subtly, chin withdraws | Expression appears in one switch or pupils travel with the brow |
+| speaking | Light head tilt and speech under a held smile | Lips still shape the words during a restrained shrug | Every syllable bobs the head or teeth remain through closure |
+| reaction | The cheeks catch up with the smile | Gaze lingers away after the mouth seals | Eyes, mouth and shoulders release on the same beat |
+| recovery | Return to the partner, hair tips settle | A late look back, small unresolved tension | Every parameter snaps to rest before another line |
+
+Interrupt at an unpredictable beat while the pose still carries a thought. Switch to an unrelated intention without a neutral frame between them. Release the previous gesture and its overlays without resetting gaze, speech or the new emotion. Re-enter from both sides.
 
 Hold a readable thought mid-beat. Freeze a smile during a first syllable and a near-closed eye during listening. If the mouth and brow tell two unrelated stories, draw the intended whole face once, then correct the interacting controls. Preserve the live capacity to blink and speak underneath.
 

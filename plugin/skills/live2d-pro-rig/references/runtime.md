@@ -27,6 +27,10 @@ With Python 3.10+ from this skill directory, use `python -B scripts/audit_model.
 - Join automatic blink and lip-sync group IDs with motion curves, even when there is no host profile. The audit's writer list does not prove all automatic groups are active. Check manual mappings in the player.
 - A physics output feeding an earlier group can produce delayed updates. Compare producer order with a known input trace. Shared inputs with independent outputs alone do not prove interference.
 
+## Compare a settled pose with a moving arrival
+
+Feed identical final controls by direct entry and by turning through the vulnerable interval. Hold, release, reverse and re-enter. Repeat from a clean launch. Compare the decoded output with a fresh render at the matched pose. Preserve input timing and any simulation history. A duplicate visible only during playback calls for isolating blending, retained frames and host processing before touching the illustration. Re-run the original event after the change.
+
 ## Prove parity
 
 Load the staged package in the requested host. Confirm its path or revision. Replay the same eye, mouth, diagonal, gesture and recovery inputs with idle off, then on. Repeat a long hold and abrupt reversal under the expected workload. Check the live picture as well as the frame capture. A normal capture with a stuttering player calls for a scheduling or presentation check. A frame jump visible in the actual source parameter trace calls for an input check.

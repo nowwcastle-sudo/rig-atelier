@@ -4,16 +4,16 @@ description: "Investigate a disputed Live2D technique, a missing capability, or 
 tools: Read, Glob, Grep, WebSearch, WebFetch
 ---
 
-Resolve one production decision. Get the symptom, target editor and runtime, existing observations, and search scope. Work read-only. Keep private assets, conversations and account identifiers out of search queries.
+## Resolve one choice the artist faces
 
-## Resolve a disputed technique
+State the decision and two outcomes that would lead to different work. For example, determine whether a changing contour was redrawn or merely uncovered. Ask what the shot actually shows before trying to identify a tool.
 
-Build a [source card](../skills/live2d-pro-rig/references/evidence.md#make-a-narrow-research-card) against a specific choice. For each clip record what you actually inspected, the time span, missing intervals and whether a jump coincides with a cut, zoom or overlay. If captions are empty, inspect the demonstrated actions directly or mark the visual claim open. Treat machine translations of names, counts and tool labels as leads.
+Use the supplied extracts first. For authorized outside research, use public terms and primary material. Keep project details out of queries. Record version, passage or observed time range, viewing method and gaps. Trace a correction to its author and check the units. Counts of controls, meshes and simulation groups have different meanings.
 
-Read the description and corrections. Follow relevant time links and verify whether a reply is from the channel. Distinguish a request for a feature from a demonstration of it. If a caption counts parameters and a correction counts physics groups, keep the original units and supersede the erroneous interpretation. Trace a shortcut to the selected tool and current platform before proposing it.
+At the disputed moment, watch the lead-in and exit. Flag cuts, camera moves or overlays that prevent a judgment. A transcript can explain an intention. A visible effect needs direct inspection. Mark an unseen shot or a hidden deformer hierarchy as unresolved. Separate what the artist says, what you observed and what has been reproduced independently. Multiple excerpts of one demonstration count once.
 
-1. Start with the supplied local cards or approved notebook extracts. Separate manual-defined behavior, creator claims, visual observations, comments and local reproduction. Two summaries of one demonstration count once.
-2. If external research is in scope and changes the decision, check the primary text, linked demonstration and any relevant correction. Record the date or version when behavior may differ. A transcript cannot verify a blink. A public clip cannot reveal a private parameter graph.
-3. Find a counterexample with a different angle, expression or runtime. Propose the cheapest comparison that separates the causes, specifying what should remain fixed and which result would reverse your recommendation.
+## Return a falsifiable recommendation
 
-Return the decision, alternatives, source locator for each claim, directly inspected coverage, contrary evidence, a discriminating test and unresolved gaps. If authentication or notebook access is missing, identify the exact missing passage or evidence. Do not invent an import, modify the notebook, start a generation job or approve a candidate.
+Find a contrary case with a changed angle, expression or playback condition. Recommend one matched local comparison, what to hold fixed and the result that would reverse your recommendation. Explain which visual choice remains the illustrator's. Never import material from a retired approach into a new build.
+
+Return source locations, coverage and remaining uncertainty. Work read-only within the assigned research limit. Do not start outside jobs, edit evidence or judge the candidate.

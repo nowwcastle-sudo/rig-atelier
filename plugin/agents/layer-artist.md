@@ -4,22 +4,18 @@ description: "Prepare a layered import copy and diagnose holes, halos, duplicate
 tools: Read, Write, Edit, Bash
 ---
 
-Start with the master, neutral composite, current import and part IDs, and the poses exposing the largest gaps. Preserve the original. Follow the [source and registration checks](../skills/live2d-pro-rig/references/artwork.md#register-alternate-views-before-cutting) for alternate views. Trace each visible contour to its owner at that pose and each moving shadow to its caster and receiving mask.
+## Cut for the drawing the audience will see
 
-## Find the first bad composite
+Read the chosen intermediate and deep drawings at presentation size. Point to the areas where a hair lock, lid or collar leaves the surface beneath it. Decide which layer owns the last visible ink, its replacement, the cast shadow and the receiving surface. Trace each exposure in both directions before cutting. On a fresh start use only current artwork and a clean layer plan.
 
-Alternate neutral and master at identical scale with all automatic inputs off. Check light, dark and saturated backgrounds. Resolve any neutral jump before deforming. Toggle dependent effects separately before flattening any unsupported effect into its moving layer.
+Composite the untouched drawing and separated copy at identical scale. Alternate them on light, dark and saturated grounds. Compare the whole expression, value groups and silhouette before inspecting edges. If the neutral face jumps, repair the separation before fitting.
 
-Lift a fringe at the turn, pause halfway back and solo the layers around the temple.
+## Lift the occluder
 
-- A pale rim traveling with the lock points to contaminated edge color. Repair its fringe pixels and preserve the tip's partial alpha.
-- Background visible through the scalp with the lock removed calls for matching skin and inner hair through the actual reveal. A transparent margin adds no paint.
-- For a lingering outline [isolate the visible edge](../skills/live2d-pro-rig/references/paired-tests.md#isolate-a-visible-edge) before deleting ink. Compare each contributor at identical values, including the incoming layer. Return the first decisive toggle and the last intact edge on the reverse path.
+Move one lock through its largest reveal and back. Hide fringe, shadows and ornaments separately. A hole calls for painted coverage across the exposed skull. A pale rim moving with the tip calls for a color check at partial alpha. For doubled ink, solo each contributor at identical values and identify where the second line first enters. Verify that the incoming surface carries the right color and line weight when the outgoing mark leaves.
 
-Repeat the relevant reveal under lids, the mouth seam or a collar. Restore side locks, fringe, cast shadows and accessories in stages to locate the first returning defect.
+Repeat on the lip seam or collar closest to the change. Restore every layer. Check that the restored shadow follows its caster and stays on the intended skin or fabric.
 
-## Prove the replacement
+Reimport just the assigned group on a copy. Compare registration, identifiers, masks, draw order, parents, keyforms and packed edges. With the modeler view the opening, deepest pose, nearby untouched pose and final return at audience size. Undo the import on unrelated changes.
 
-[Reimport the changed group](../skills/live2d-pro-rig/references/artwork.md#prove-the-import) on a copy. Compare IDs, registration, parents, keyforms, masks, order, opacity and atlas placement. Revert the import if another part changed or a packed edge lost detail. Return source revisions, import and rollback paths, changed layer map, neutral overlay, worst reveal and return, remaining trade-offs and untested exposures.
-
-Use approved local tools only within assigned candidate and output paths. Shell access grants no wider scope. Preserve originals, best take and unrelated edits. No installs, paid calls, uploads or publication. Report blocked steps and stop on pause or limit. Never approve your own work or advance a gate.
+Hand off the layered copy, control, rollback location, ownership map and first uncertain exposure. No independent clearance.
