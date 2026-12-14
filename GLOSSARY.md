@@ -19,3 +19,15 @@ A character production and review vocabulary for creators and coordinators.
 **Review** is one specialist's independent assessment. Unobserved behavior remains unknown.
 
 **Release** is internal adoption of a reviewed candidate. Sharing or publishing it is a separate decision.
+
+**Control** is the master or independently verified view used as the fixed comparison. Together the front and withheld controls form the anchor. They do not change when a stronger performance is accepted.
+
+**Prior best** means the incumbent. Before the first adoption only the anchor and agreed acting intent are available.
+
+**Coordinator** assigns work, protects the record and decides when to seek review. The coordinator may not invent a missing judgment.
+
+**Release auditor** assesses all submitted findings and remaining risks, last in the review sequence.
+
+**Release officer** independently authorizes one final package after verifying the evidence. This person is separate from both makers and reviewers.
+
+**Managed review** uses a recorded sequence of explicit decisions to advance a candidate. Exploratory work can continue on a copy without claiming adoption.

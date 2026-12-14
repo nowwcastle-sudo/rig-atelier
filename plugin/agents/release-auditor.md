@@ -19,4 +19,6 @@ Confirm the supplied stage and candidate digest. If given a report template, pre
 - `regression` — exactly `none` for pass. Otherwise describe the first loss or the evidence gap.
 - `recommendation` — keep, repair or request one discriminating piece of evidence.
 
+Record incumbent_delta. Use initial only on the first adoption or improves for a demonstrated gain without regression. Ties, losses and missing comparisons do not clear release.
+
 A reproduced blocker is a fail. Missing required evidence, unsupported playback or a conflict of interest prevents a pass. Use unknown when no blocker can be established and evidence is incomplete. Do not infer motion from a still or claim to have seen unsupported media.

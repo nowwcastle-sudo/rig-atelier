@@ -17,6 +17,10 @@ Run neutral, head only, cheek only and both on the same camera. If cheek-only ca
 | A multi-key adjustment ruins neutral | Compare the default parameter value, the form at that value, its parent's form and any active override. Preview one change as a delta on an explicit selection. Inspect an unselected neighbor and reopen the saved copy. |
 | Automatic face turn improves one cheek but breaks the eyes | Compare the generated parent chain, keyed axes and defaults against a manual oblique. Retain the useful volume correction only if gaze, lip seal and the return through center still work. |
 
+## Smile redirects the gaze
+
+At a fixed head angle, hold the same target left, center and right. For each target test no expression, smile alone, cheek alone and both during a half blink. Measure pupil center relative to both eye corners, then check how much iris the lid hides. If the center holds but the gaze appears to jump, inspect iris masking and the lash tangent before correcting gaze. If it actually moves, inspect cheek membership and the input writer. Include release in both orders, a raised chin and the opposite turn.
+
 ## Build a lid that can pause
 
 Design the lash line at full seal, first visible slit, half aperture, typical rest and maximum intentional opening. At each hold inspect lid tangent, iris coverage, white margins, lower lash position, highlight visibility and the line weights near both corners. Use a continuous moving contour with a matched aperture mask. Keep the upper-lid shadow constrained to visible eye tissue. Bring the lower lid up with the cheek during laughter. Give a relaxed blink and a held smile distinct closure curves.

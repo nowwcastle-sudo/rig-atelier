@@ -87,6 +87,22 @@ class Pack(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit.inside(self.dir, name)
 
+    def test_display_group_only(self):
+        self.refs["DisplayInfo"] = "names.cdi3.json"
+        dump(self.dir / "names.cdi3.json", {"Parameters": [{"Id": "Jaw"}]})
+        dump(self.spec, {"FileReferences": self.refs, "Groups": [
+            {"Target": "Parameter", "Name": "EyeBlink", "Ids": ["EyeLeft"]}]})
+        findings = audit.audit(self.spec)["review"]
+        self.assertTrue(any("EyeLeft" in r.get("ids", []) for r in findings))
+
+    def test_case_and_invalid_vts(self):
+        with self.assertRaises(ValueError):
+            audit.inside(self.dir, "A.PNG")
+        for cfg in [None, {"Model": "missing.model3.json"}, {"Model": False}, {"Model": []},
+                    {"IdleAnimation": 5}, {"IdleAnimationWhenTrackingLost": ["intro"]}]:
+            dump(self.dir / "A.vtube.json", {"FileReferences": cfg})
+            self.assertTrue(audit.audit(self.spec)["errors"])
+
     def test_no_nonfinite_values(self):
         for value in ("NaN", "Infinity", "1e999"):
             self.spec.write_text('{"value":' + value + '}')
@@ -147,6 +163,12 @@ class Pose(unittest.TestCase):
             client.run(self.api, self.path, [{"Turn": 1}], 0)
         self.assertFalse(self.actions)
 
+    def test_standard_planner_without_sibling_on_path(self):
+        self.values = {"ParamAngleX": 0.0}
+        with patch.object(client.time, "sleep"):
+            result = client.run(self.api, self.path, [], 0, standard=True)
+        self.assertTrue(result["restored"])
+
     def test_all_poses_validated_first(self):
         for bad in [{"other": 0}, {"Turn": 27}]:
             with self.assertRaises(client.CheckError):
@@ -180,12 +202,25 @@ class Pose(unittest.TestCase):
             client.run(self.api, self.path, [{"Turn": 4}], 0)
         self.assertFalse(self.actions)
 
+    def test_non_object_inventory(self):
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            planner.build([], {})
+
     def test_repeated_roles_rejected(self):
         with self.assertRaises(ValueError):
             json.loads('{"yaw":"Turn","yaw":"Tail"}', object_pairs_hook=planner.unique)
         with self.assertRaises(ValueError):
             json.loads('{"bounds":{"Turn":[-18,26],"Turn":[-1,1]}}',
                        object_pairs_hook=planner.unique)
+
+    def test_skip_only_implicit_unavailable_axes(self):
+        info = {"bounds": {"ParamAngleX": [-1, 1], "ParamAngleY": [0, 0],
+                           "ParamAngleZ": [-1, 1]}, "defaults": {"ParamAngleX": 0}}
+        frames, omitted = planner.build(info, {})
+        self.assertEqual(frames[0], {"ParamAngleX": 0})
+        self.assertTrue({"pitch", "roll"} <= set(omitted))
+        with self.assertRaises(ValueError):
+            planner.build(info, {"roll": "ParamAngleZ"})
 
     def test_partial_rig_still_covers_speaking_turns(self):
         frames, omitted = planner.build({

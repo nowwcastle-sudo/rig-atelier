@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+from datetime import datetime, timezone
 import importlib.util
 import json
 import os
@@ -121,7 +122,7 @@ def manifest(directory):
     return files
 
 
-def media(path, clip=False):
+def media(path, clip=False, spoken=False):
     require(path.is_file() and not redirect(path), "expected regular evidence file")
     binary = shutil.which("ffmpeg")
     require(binary, "FFmpeg is required to decode review evidence")
@@ -131,14 +132,22 @@ def media(path, clip=False):
     require((header[4:8] == b"ftyp") if clip else
             (header[:8] == b"\x89PNG\r\n\x1a\n" and header[12:16] == b"IHDR"),
             kind + " evidence required")
-    frames = 2 if clip else 1
     fmt = ["-f", "mov", "-enable_drefs", "0"] if clip else ["-f", "png_pipe"]
     cmd = [binary, "-nostdin", "-loglevel", "error", "-xerror", "-protocol_whitelist",
-           "file", *fmt, "-i", str(path), "-map", "0:v:0", "-an", "-frames:v", str(frames),
-           "-f", "framehash", "pipe:1"]
-    result = subprocess.run(cmd, capture_output=True, timeout=40, check=False)
-    rows = [s for s in result.stdout.splitlines() if s.startswith(b"0,")]
-    require(result.returncode == 0 and len(rows) == frames, "undecodable " + kind)
+           "file", *fmt, "-i", str(path), "-map", "0:v:0", "-an", "-fps_mode", "passthrough",
+           "-nostats", "-f", "framehash", "pipe:1"]
+    result = subprocess.run(cmd, capture_output=True, timeout=180, check=False)
+    frames = [line.rsplit(b",", 1)[-1].strip()
+              for line in result.stdout.splitlines() if line.startswith(b"0,")]
+    require(result.returncode == 0 and frames, "undecodable " + kind)
+    if clip:
+        require(len(set(frames)) >= 2, "expected visible movement in review clip")
+    if spoken:
+        audio = cmd[:cmd.index("-map")] + ["-map", "0:a:0", "-vn", "-f", "framehash", "pipe:1"]
+        sound = subprocess.run(audio, capture_output=True, timeout=180, check=False)
+        require(sound.returncode == 0 and any(row.startswith(b"0,") for row in sound.stdout.splitlines()),
+                "spoken take needs a decodable audio stream")
+    return header[16:24], digest(b"|".join(frames))
 
 
 def audit_delivery(model):
@@ -147,18 +156,44 @@ def audit_delivery(model):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     result = module.audit(model)
-    require(not result["errors"], "broken model references or assets")
+    require(not result["errors"], "broken model references or assets: " + "; ".join(result["errors"]))
+    return module, result
+
+
+def compare_delivery(incumbent, folder):
+    before = list((incumbent / "delivery").rglob("*.model3.json"))
+    if not before:
+        return []
+    require(len(before) == 1, "ambiguous incumbent runtime")
+    module, prior = audit_delivery(before[0])
+    _, candidate = audit_delivery(next((folder / "delivery").rglob("*.model3.json")))
+    delta = module.differences(prior, candidate)
+    losses = [f"{kind}:{item}" for kind, items in delta["missing_from_new"].items()
+              for item in items]
+    losses += [f"fade:{motion}:{key}" for motion, keys in delta["removed_root_fades"].items()
+               for key in keys]
+    declared = read(folder / "runtime.json").get("retirements", {})
+    require(isinstance(declared, dict) and set(declared) == set(losses)
+            and all(usable(reason) for reason in declared.values()),
+            "review runtime retirements " + json.dumps(sorted(losses), ensure_ascii=True))
+    return sorted(losses)
 
 
 def verify_evidence(bundle, stage):
     # Sample names describe intent. People must still inspect the actual material.
-    for name in ["control", "candidate", "held-out", "held-control"]:
-        media(bundle / (name + ".png"))
+    stills = {name: media(bundle / (name + ".png"))
+              for name in ("control", "candidate", "held-out", "held-control")}
+    for a, b in [("control", "candidate"), ("held-control", "held-out")]:
+        require(stills[a][0] == stills[b][0], "mismatched comparison dimensions")
+    require(stills["control"][1] != stills["held-control"][1] and
+            stills["candidate"][1] != stills["held-out"][1], "duplicate held-out view")
     if stage != "visual":
-        for name in ["take-a", "take-b", "return"]:
-            media(bundle / (name + ".mp4"), clip=True)
-        files = manifest(bundle)
-        require(files["take-a.mp4"] != files["take-b.mp4"], "identical acting clips")
+        mode = read(bundle / "performance.json").get("mode")
+        require(mode in ("spoken", "silent"), "specify spoken or silent performance")
+        takes = [media(bundle / (name + ".mp4"), clip=True,
+                       spoken=(mode == "spoken" and name != "return"))[1]
+                 for name in ("take-a", "take-b", "return")]
+        require(len(set(takes)) == 3, "identical acting clips")
     if stage == "release":
         require((bundle / "runtime.json").is_file(), "missing runtime record")
         runtime = read(bundle / "runtime.json")
@@ -169,13 +204,16 @@ def verify_evidence(bundle, stage):
         audit_delivery(models[0])
 
 
-def freeze(source, vault):
+def freeze(source, vault, *, anchor=False):
     original = Path(source).absolute()
     require(not redirect(original), "linked source")
     source = original.resolve(strict=True)
     require(not (source.is_relative_to(vault) or vault.is_relative_to(source)),
             "keep submission, baseline and private controller separate")
     before = manifest(source)
+    if anchor:
+        require(media(source / "control.png")[1] != media(source / "held-control.png")[1],
+                "duplicate baseline views")
     token = digest(canonical(before))
     target = vault / "objects" / token
     if not target.exists():
@@ -199,9 +237,12 @@ def check_object(vault, token):
 def locked(vault):
     lock = vault / ".busy"
     lock.mkdir()
+    owner = lock / "owner.json"
     try:
+        owner.write_bytes(canonical({"pid": os.getpid(), "started": now()}))
         yield
     finally:
+        owner.unlink(missing_ok=True)
         lock.rmdir()
 
 
@@ -218,25 +259,107 @@ def save(vault, state):
 
 
 def required(stage):
-    return (VISUAL if stage == "visual" else VISUAL + ACTING if stage == "performance"
-            else ROLES)
+    return {"visual": VISUAL, "performance": ACTING, "release": FINAL}[stage]
+
+
+def blind_map(folder, stage):
+    """Keep the join private. The coded viewer receives byte copies, never source names."""
+    files = manifest(folder)
+    result = {}
+    for role in required(stage):
+        if role in FINAL:
+            continue
+        groups = ([("front", ["control.png", "candidate.png"]),
+                   ("angle", ["held-control.png", "held-out.png"])] if role in VISUAL else
+                  [("take", ["take-a.mp4", "take-b.mp4", "return.mp4"])])
+        coding = {}
+        for label, names in groups:
+            secrets.SystemRandom().shuffle(names)
+            for name in names:
+                code = label + "-" + secrets.token_hex(6) + Path(name).suffix
+                coding[code] = {"source": name, "sha256": files[name]}
+        result[role] = coding
+    return result
+
+
+def validate_views(job, folder):
+    expect = set(required(job["stage"])) - set(FINAL)
+    require(set(job["views"]) == expect, "missing or unexpected blind role")
+    files = manifest(folder)
+    for role, coding in job["views"].items():
+        names = ({"control.png", "candidate.png", "held-control.png", "held-out.png"}
+                 if role in VISUAL else {"take-a.mp4", "take-b.mp4", "return.mp4"})
+        require(len(coding) == len(names), "incomplete view")
+        for alias, entry in coding.items():
+            name = entry["source"]
+            require(name in names and files.get(name) == entry["sha256"],
+                    "incorrect view binding")
+            prefix = "angle" if name.startswith("held-") else "take" if name.endswith("mp4") else "front"
+            require(re.fullmatch(prefix + r"-[0-9a-f]{12}" + re.escape(Path(name).suffix), alias),
+                    "invalid alias")
+            names.remove(name)
+
+
+def materialize(folder, dest, coding):
+    require(coding, "only blind roles have coded media")
+    require(not dest.is_relative_to(folder.parent.parent), "use a separate reviewer directory")
+    require(not dest.exists(), "review path already exists")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        staged = Path(temp) / "views"
+        staged.mkdir()
+        copy_views(folder, staged, coding)
+        staged.rename(dest)
+
+
+def copy_views(folder, dest, coding):
+    for code, record in sorted(coding.items()):
+        require(re.fullmatch(r"(front|angle|take)-[0-9a-f]{12}\.(png|mp4)", code),
+                "unexpected media alias")
+        require(record["source"] in {"control.png", "candidate.png", "held-control.png",
+                                     "held-out.png", "take-a.mp4", "take-b.mp4", "return.mp4"},
+                "unexpected source name")
+        shutil.copyfile(folder / record["source"], dest / code)
+    require(manifest(dest) == {k: v["sha256"] for k, v in coding.items()},
+            "incomplete coded export")
+
+
+def write_new(path, data, vault):
+    """Never truncate a previous report or write inside a controller."""
+    path = Path(path).absolute()
+    require(not path.resolve().is_relative_to(vault), "write reports outside the vault")
+    with path.open("xb") as stream:
+        stream.write(canonical(data) + b"\n")
 
 
 def template(job, role, policy):
     require(role in required(job["stage"]), "role not requested")
     fields = {k: job[k] for k in ("project", "id", "stage", "bundle", "baseline", "brief")}
     fields.update(role=role, actor=policy["roles"][role])
+    require("carried" in job and "views" in job, "older pending submission: use upgrade then resubmit")
+    if role not in FINAL:
+        require(role in job["views"], "missing coded view")
+        public = {k: v["sha256"] for k, v in job["views"][role].items()}
+        fields = {k: fields[k] for k in ("project", "id", "stage", "role", "actor")}
+        fields["view"] = digest(canonical(public))
     if role == "release-auditor":
-        receipts = job["receipts"]
+        receipts = {**job["carried"], **job["receipts"]}
         require(all(r in receipts for r in ROLES[:-1]), "collect independent reviews first")
         fields["prior"] = digest(canonical({r: receipts[r] for r in ROLES[:-1]}))
     return fields
 
 
+def extra_fields(role):
+    if role in ACTING:
+        return {"playback_mode": "unverified"}
+    if role == "release-auditor":
+        return {"incumbent_delta": "unknown"}
+    return {}
+
+
 def validate_receipt(job, policy, raw):
     report = parse(raw)
     gate = template(job, report["role"], policy)
-    require(set(report) == set(gate) | set(NOTES) | {"verdict"}, "incorrect report fields")
+    require(set(report) == set(gate) | set(NOTES) | {"verdict"} | set(extra_fields(report["role"])), "incorrect report fields")
     require(all(report[k] == v for k, v in gate.items()), "review is for a different job or actor")
     require(report["actor"] not in job["makers"], "maker cannot review")
     require(report["verdict"] in ("pass", "fail", "unknown"), "invalid verdict")
@@ -246,7 +369,19 @@ def validate_receipt(job, policy, raw):
         require(usable(report["regression"]), "missing reason for hold")
     require(report["verdict"] != "pass" or report["regression"].strip().lower() == "none",
             "pass with unresolved regression")
+    if report["verdict"] == "pass":
+        role = report["role"]
+        if role in job["views"]:
+            require(any(alias in report["locator"] for alias in job["views"][role]),
+                    "cite a coded filename in the locator")
+        if role in ACTING:
+            require(report["playback_mode"] in ("human-realtime", "verified-video-host"),
+                    "normal-speed playback is unverified")
+        if role == "release-auditor":
+            expected = "initial" if job["initial"] else "improves"
+            require(report["incumbent_delta"] == expected, "incumbent has priority on a tie")
     return report
+
 
 def check_brief(job):
     require(digest(canonical(job["intent"])) == job["brief"]
@@ -255,11 +390,75 @@ def check_brief(job):
 
 def release_packet(state, job):
     check_brief(job)
-    return dict(signer=state["signer"], key_digest=digest(state["key"].encode()),
+    if "initial" in job:
+        require(job["bundle"] != job["baseline"], "identical to the incumbent")
+        require(state["signer"] not in state["policy"]["roles"].values()
+                and state["signer"] not in job["makers"], "officer role collision")
+        require(job["initial"] == (job["baseline"] == state["anchor"]), "bad comparison type")
+    packet = dict(signer=state["signer"], key_digest=digest(state["key"].encode()),
                 project=state["project"], id=job["id"], stage=job["stage"],
                 bundle=job["bundle"], baseline=job["baseline"], brief=job["brief"],
                 policy=digest(canonical(state["policy"])), reviews=digest(canonical(job["receipts"])),
                 history=digest(canonical(state["history"])))
+    if "event_count" in job:
+        require(len(state["events"]) >= job["event_count"], "lost control history")
+        packet["events"] = digest(canonical(state["events"][:job["event_count"]]))
+    if "carried" in job:
+        packet["carried"] = digest(canonical(job["carried"]))
+    if "views" in job:
+        packet["views"] = digest(canonical(job["views"]))
+    return packet
+
+
+SCOPES = {
+    "visual": (("control.png", "candidate.png", "held-control.png", "held-out.png"),
+               ("master", "camera", "crop", "lighting", "pose", "criteria")),
+    "performance": (("take-a.mp4", "take-b.mp4", "return.mp4"),
+                    ("event", "playback", "timing", "inputs", "criteria")),
+}
+
+
+def conditions(folder, stage, preserve):
+    """Bind each review to the exact evidence and declared comparison conditions."""
+    files = manifest(folder)
+    scopes = {}
+    for name, (media_names, fields) in SCOPES.items():
+        if name == "performance" and stage == "visual":
+            break
+        filename = name + ".json"
+        require(filename in files, "missing " + filename)
+        data = read(folder / filename)
+        require(all(usable(data.get(field)) for field in fields), "incomplete " + filename)
+        proof = {key: files[key] for key in (*media_names, filename)}
+        scopes[name] = digest(canonical([proof, preserve]))
+    return scopes
+
+
+def carry(state, vault, stage, conditions_now):
+    """No cross-cycle or cross-project reuse. Preserve provenance of each earlier verdict."""
+    history = {item["id"]: item for item in state["history"]}
+    carried, reports, views = {}, {}, {}
+    for key in STAGES[:STAGES.index(stage)]:
+        prev = history.get(state.get("cycle", {}).get(key))
+        require(prev and prev["outcome"] == "advance" and prev["stage"] == key
+                and prev["baseline"] == state["best"] and prev["project"] == state["project"],
+                "no active " + key + " decision; restart visual")
+        check_brief(prev)
+        folder = check_object(vault, prev["bundle"])
+        validate_views(prev, folder)
+        old = conditions(folder, key, prev["intent"]["preserve"])
+        require(old == prev["conditions"] and prev["carried"] == carried,
+                "invalid upstream chain")
+        require(old[key] == conditions_now[key], key + " changed; restart " + key)
+        for role in required(key):
+            record = prev["receipts"][role]
+            report = validate_receipt(prev, state["policy"], bytes.fromhex(record["raw"]))
+            require(report["role"] == role and report["verdict"] == "pass", "lost prior approval")
+            carried[role] = digest(canonical([prev["id"], prev["bundle"], prev["brief"],
+                                              old[key], record, prev["views"][role]]))
+            reports[role] = report
+        views.update(prev["views"])
+    return carried, reports, views
 
 
 def check_history(vault, state):
@@ -299,12 +498,17 @@ def summary(state):
         "rejections": [item["id"] for item in state["history"] if item["outcome"] == "reject"],
         "pending": None if not job else {
             "stage": job["stage"], "id": job["id"], "bundle": job["bundle"],
+            "carried_roles": sorted(job.get("carried", {})),
             "brief": job["brief"], "missing": sorted(set(required(job["stage"])) -
                                                        set(job["receipts"])),
             "verdicts": {r: parse(bytes.fromhex(pair["raw"]))["verdict"]
                          for r, pair in job["receipts"].items()}
         }
     }
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
 
 
 def run(args, vault):
@@ -315,16 +519,19 @@ def run(args, vault):
         policy = read(args.policy)
         reviewer_map(policy)
         (vault / "objects").mkdir(exist_ok=True)
-        best = freeze(args.baseline, vault)
-        media(check_object(vault, best) / "control.png")
-        media(check_object(vault, best) / "held-control.png")
+        best = freeze(args.baseline, vault, anchor=True)
         state = dict(project=secrets.token_hex(16), policy=policy, best=best, anchor=best,
-                     next="visual", paused=False, job=None, history=[], repairs={})
+                     next="visual", paused=False, job=None, history=[], repairs={}, cycle={})
     else:
         state = read(path)
+        state.setdefault("events", [])
     if cmd == "status":
         check_history(vault, state)
-        return dict(summary(state), integrity="checked")
+        busy = (vault / ".busy").exists()
+        latest = read(path)
+        latest.setdefault("events", [])
+        require(latest == state, "state changed during verification; query status again")
+        return dict(summary(state), integrity="checked", busy=busy)
     if cmd == "pause":
         state["paused"] = True
     elif cmd == "resume":
@@ -339,10 +546,13 @@ def run(args, vault):
         if cmd == "bind":
             require(not job and not state.get("key"), "release key already bound or review active")
             require(actor_id(args.signer), "invalid release officer")
+            require(args.signer not in policy["roles"].values(), "reviewer cannot sign release")
             require(all(args.signer not in x["makers"] for x in state["history"]),
                     "maker cannot be release officer")
             state.update(key=public_key(args.public_key), signer=args.signer)
         elif cmd == "submit":
+            require(state.get("signer") not in policy["roles"].values(),
+                    "legacy reviewer/officer collision; initialize a separate vault")
             require(not job, "resolve prior submission first")
             require(args.stage == state["next"], "stage not eligible")
             makers = set(args.maker)
@@ -356,35 +566,48 @@ def run(args, vault):
             method = " ".join(args.method.lower().split())
             require(state["repairs"].get(method, 0) < 2, "approach retired")
             token = freeze(args.files, vault)
+            for failed in state["history"]:
+                if failed["outcome"] == "reject" and failed["bundle"] == token:
+                    original_method = failed["intent"]["method"]
+                    require(state["repairs"].get(original_method, 0) < 2,
+                            "retired evidence cannot be relabeled")
             folder = check_object(vault, token)
             verify_evidence(folder, args.stage)
-            check_object(vault, state["best"])
+            incumbent = check_object(vault, state["best"])
+            if args.stage == "release":
+                require(token != state["best"], "identical to the incumbent")
+                compare_delivery(incumbent, folder)
             anchor = check_object(vault, state["anchor"])
             locked_files, submitted = manifest(anchor), manifest(folder)
             require(all(locked_files[name] == submitted[name] for name in ("control.png", "held-control.png")),
                     "original control was replaced")
-            if args.stage != "visual":
-                prior = next(item for item in reversed(state["history"]) if item["outcome"] == "advance")
-                previous = check_object(vault, prior["bundle"])
-                before, after = manifest(previous), manifest(folder)
-                kept = ["candidate.png", "held-out.png"]
-                if args.stage == "release":
-                    kept += ["take-a.mp4", "take-b.mp4", "return.mp4"]
-                for name in kept:
-                    require(before[name] == after[name], "visual changed; revisit visual stage")
+            scopes = conditions(folder, args.stage, args.preserve)
+            carried, _, _ = carry(state, vault, args.stage, scopes)
             intent = dict(makers=sorted(makers), method=method, change=args.change,
                           preserve=args.preserve, limit=args.limit)
             state["job"] = dict(project=state["project"], id=secrets.token_hex(16),
                                 stage=args.stage, bundle=token, baseline=state["best"],
                                 brief=digest(canonical(intent)), intent=intent, receipts={},
-                                makers=sorted(makers))
+                                makers=sorted(makers), initial=state["best"] == state["anchor"],
+                                views=blind_map(folder, args.stage), conditions=scopes, carried=carried)
         elif cmd == "restart":
             require(not job and usable(args.reason), "reject active submission before restarting")
-            state["next"] = "visual"
+            if args.stage == "performance":
+                require(state.get("cycle", {}).get("visual"), "visual decision required")
+                state["cycle"] = {"visual": state["cycle"]["visual"]}
+            else:
+                state["cycle"] = {}
+            state["next"] = args.stage
             state["restart"] = args.reason
         else:
             require(job, "no submission")
-            if cmd == "reject":
+            if cmd == "upgrade":
+                require("carried" not in job, "only legacy submissions can be migrated")
+                state.update(cycle={}, next="visual")
+                job.update(outcome=cmd, reason="reissue coded review packets")
+                state["history"].append(job)
+                state["job"] = None
+            elif cmd == "reject":
                 require(usable(args.reason), "supply the observed failure")
                 method = job["intent"]["method"]
                 counts = state["repairs"]
@@ -394,13 +617,36 @@ def run(args, vault):
                 state["job"] = None
             else:
                 check_brief(job)
+                require("carried" in job and "views" in job, "older pending submission: use upgrade then resubmit")
                 folder = check_object(vault, job["bundle"])
+                validate_views(job, folder)
                 check_object(vault, job["baseline"])
                 require(state["best"] == job["baseline"], "baseline changed")
+                scopes = conditions(folder, job["stage"], job["intent"]["preserve"])
+                carried, earlier, views = carry(state, vault, job["stage"], scopes)
+                require(job["conditions"] == scopes and job["carried"] == carried,
+                        "carried evidence changed")
                 receipts = job["receipts"]
+                if cmd == "dossier":
+                    require(job["stage"] == "release", "release audit only")
+                    final_packet = template(job, "release-auditor", policy)
+                    check_history(vault, state)
+                    reports = {r: validate_receipt(job, policy, bytes.fromhex(pair["raw"]))
+                               for r, pair in receipts.items()}
+                    return dict(project=job["project"], submission=job["id"], scope=job["intent"],
+                                bundle=job["bundle"], files=manifest(folder), baseline=job["baseline"],
+                                mapping=views, reports={**earlier, **reports}, prior=final_packet["prior"],
+                                carried=carried, cycle=state["cycle"],
+                                history=[(v["id"], v["outcome"], v["bundle"]) for v in state["history"]])
                 if cmd == "packet":
                     data = template(job, args.role, policy)
-                    data.update({k: "" for k in NOTES}, verdict="unknown")
+                    if args.materialize:
+                        view = Path(args.materialize).resolve()
+                        if args.out:
+                            require(not Path(args.out).resolve().is_relative_to(view),
+                                    "keep the report outside the blind media folder")
+                        materialize(folder, view, job["views"].get(args.role))
+                    data.update({k: "" for k in NOTES}, verdict="unknown", **extra_fields(args.role))
                     return data
                 if cmd == "review":
                     raw = Path(args.report).read_bytes()
@@ -418,6 +664,8 @@ def run(args, vault):
                                 "not cleared by " + r)
                     if job["stage"] == "release":
                         check_history(vault, state)
+                    if job["stage"] == "release":
+                        job["event_count"] = len(state.get("events", []))
                     if cmd == "seal":
                         require(job["stage"] == "release", "seal only at release")
                         return release_packet(state, job)
@@ -435,8 +683,15 @@ def run(args, vault):
                     if job["stage"] == "release":
                         state["best"] = job["bundle"]
                         state["next"] = "complete"
+                        state["cycle"] = {}
                     else:
+                        state.setdefault("cycle", {})[job["stage"]] = job["id"]
                         state["next"] = STAGES[STAGES.index(job["stage"]) + 1]
+    if cmd in ("init", "pause", "resume", "restart", "upgrade", "reject", "bind"):
+        state.setdefault("events", []).append({
+            "action": cmd, "time": now(), "reason": getattr(args, "reason", ""),
+            "next": state["next"], "best": state["best"],
+        })
     save(vault, state)
     return summary(state)
 
@@ -454,24 +709,53 @@ def cli():
     advance = subs.add_parser("advance")
     advance.add_argument("--seal")
     advance.add_argument("--signature")
-    for name in ("status", "pause", "seal"):
+    subs.add_parser("seal").add_argument("--out")
+    subs.add_parser("dossier").add_argument("--out", required=True)
+    for name in ("status", "pause", "upgrade"):
         subs.add_parser(name)
-    for name in ("resume", "reject", "restart"):
+    restart = subs.add_parser("restart")
+    restart.add_argument("--stage", choices=("visual", "performance"), default="visual")
+    restart.add_argument("--reason", required=True)
+    for name in ("resume", "reject"):
         subs.add_parser(name).add_argument("--reason", required=True)
     sub = subs.add_parser("submit")
     sub.add_argument("--stage", required=True, choices=STAGES)
     sub.add_argument("--maker", action="append", required=True)
     for flag in ("files", "method", "change", "preserve", "limit"):
         sub.add_argument("--" + flag, required=True)
-    subs.add_parser("packet").add_argument("role", choices=ROLES)
+    packet = subs.add_parser("packet")
+    packet.add_argument("role", choices=ROLES)
+    packet.add_argument("--materialize")
+    packet.add_argument("--out")
     review = subs.add_parser("review")
     review.add_argument("report")
     args = p.parse_args()
     vault = args.vault.expanduser().resolve()
     if args.command == "init":
         vault.mkdir(parents=True, exist_ok=True)
-    with locked(vault):
+    if args.command == "status":
         result = run(args, vault)
+    else:
+        with locked(vault):
+            if getattr(args, "out", None):
+                dest = Path(args.out)
+                require(not dest.resolve().is_relative_to(vault), "write reports outside the vault")
+                require(not dest.exists() and not redirect(dest) and dest.parent.is_dir(),
+                        "unavailable output path " + dest.name)
+            result = run(args, vault)
+            if getattr(args, "out", None):
+                try:
+                    write_new(args.out, result, vault)
+                except OSError:
+                    if getattr(args, "materialize", None):
+                        view = Path(args.materialize)
+                        if (not redirect(view) and view.is_dir()
+                                and digest(canonical(manifest(view))) == result["view"]):
+                            for item in view.iterdir():
+                                item.unlink()
+                            view.rmdir()
+                    raise
+                return
     print(json.dumps(result, ensure_ascii=True, indent=2))
 
 

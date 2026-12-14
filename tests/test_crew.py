@@ -25,7 +25,7 @@ def png(color):
 def clip(path, i):
     color = ["red", "green", "blue"][i]
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
-                    f"color={color}:s=32x32:d=0.25", "-c:v", "mpeg4", "-y", str(path)], check=True)
+                    f"color={color}:s=32x32:d=0.25,negate=enable='lt(n,3)'", "-c:v", "mpeg4", "-y", str(path)], check=True)
 
 
 class Approval(unittest.TestCase):
@@ -34,7 +34,7 @@ class Approval(unittest.TestCase):
         cls.home = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.home.cleanup)
         cls.keys = Path(cls.home.name)
-        policy = {"roles": {r: f"r{i}" for i, r in enumerate(crew.ROLES)}, "keys": {}}
+        policy = {"roles": {r: f"r{i}" for i, r in enumerate(crew.ROLES)}}
         cls.ssh = shutil.which("ssh-keygen")
         if not cls.ssh:
             raise RuntimeError("OpenSSH is required to test sign-off")
@@ -56,19 +56,24 @@ class Approval(unittest.TestCase):
         (self.base / "held-control.png").write_bytes(png(4))
         for i, tag in enumerate(["control", "candidate", "held-out", "held-control"], start=1):
             (self.files / (tag + ".png")).write_bytes(png(i))
+        for key, (_, fields) in crew.SCOPES.items():
+            conditions = {name: "controlled" for name in fields}
+            if key == "performance":
+                conditions["mode"] = "silent"
+            (self.files / (key + ".json")).write_text(json.dumps(conditions))
         (self.root / "policy.json").write_text(json.dumps(self.policy))
         self.start = self.call("init", "--policy", "policy.json", "--baseline", "original")
 
     def call(self, *argv, reject=None):
-        result = subprocess.run([sys.executable, "-B", str(Path(crew.__file__)),
+        result = subprocess.run([sys.executable, "-X", "utf8", "-B", str(Path(crew.__file__)),
                                  "--vault", str(self.vault), *argv],
-                                cwd=self.root, capture_output=True, text=True)
+                                cwd=self.root, capture_output=True, encoding="utf-8")
         if reject is not None:
             self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
             self.assertIn(reject, result.stderr)
             return None
         self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)
+        return json.loads(result.stdout) if result.stdout.strip() else None
 
     def submit(self, stage="visual", maker="maker", **kwargs):
         return self.call("submit", "--files", "submission", "--method", "lid",
@@ -77,7 +82,13 @@ class Approval(unittest.TestCase):
 
     def receipt(self, role, verdict="pass", submit=True, **kwargs):
         r = self.call("packet", role)
-        r.update(verdict=verdict, locator="candidate.png left brow", observation="lid clears iris",
+        job = json.loads((self.vault / "state.json").read_bytes())["job"]
+        if role in crew.ACTING:
+            r["playback_mode"] = "verified-video-host"
+        if role == "release-auditor":
+            r["incumbent_delta"] = "initial"
+        locator = next(iter(job["views"].get(role, {})), "delivery") + " left brow"
+        r.update(verdict=verdict, locator=locator, observation="lid clears iris",
                  preserved="jaw edge", regression="none" if verdict == "pass" else "iris clipped",
                  recommendation="keep" if verdict == "pass" else "repair")
         p = self.root / (role + ".json")
@@ -100,6 +111,7 @@ class Approval(unittest.TestCase):
                     clip(self.files / (take + ".mp4"), i)
             if stage == "release":
                 self.submit("release", reject="bind")
+                self.call("bind", "--signer", "r1", "--public-key", str(self.keys / "officer.pub"), reject="reviewer")
                 self.call("bind", "--signer", "maker", "--public-key", str(self.keys / "maker.pub"), reject="maker")
                 self.call("bind", "--signer", "officer", "--public-key", str(self.keys / "officer.pub"))
                 (self.files / "runtime.json").write_text(json.dumps(dict(
@@ -112,9 +124,28 @@ class Approval(unittest.TestCase):
                     '{"FileReferences":{"Moc":"sample.moc3","Textures":["tex.png"]}}')
             job = self.submit(stage)
             self.assertEqual(job["best"], self.start["best"])
+            self.assertEqual(len(job["pending"]["carried_roles"]),
+                             {"visual": 0, "performance": 2, "release": 5}[stage])
             if stage == "release":
                 self.call("packet", "release-auditor", reject="collect")
+                self.call("dossier", "--out", "early.json", reject="collect")
             for role in crew.required(stage):
+                if role == "release-auditor":
+                    self.call("dossier", "--out", "audit.json")
+                    audit = json.loads((self.root / "audit.json").read_bytes())
+                    self.assertEqual(set(audit["reports"]), set(crew.ROLES[:-1]))
+                    self.assertEqual(audit["prior"], self.call("packet", role)["prior"])
+                if role == "performance-reviewer" or role == "release-auditor":
+                    p = self.receipt(role, submit=False)
+                    data = json.loads(p.read_bytes())
+                    if role == "performance-reviewer":
+                        data["playback_mode"] = "contact-sheet"
+                        expected_error = "playback"
+                    else:
+                        data["incumbent_delta"] = "ties"
+                        expected_error = "incumbent"
+                    p.write_text(json.dumps(data))
+                    self.call("review", str(p), reject=expected_error)
                 self.receipt(role)
             if stage == "release":
                 self.call("advance", reject="signature required")
@@ -126,6 +157,7 @@ class Approval(unittest.TestCase):
                 after = self.call("advance", "--seal", str(seal), "--signature", sig)
             else:
                 after = self.call("advance")
+        self.assertEqual(sum(len(crew.required(s)) for s in crew.STAGES), 7)
         self.assertEqual(after["next"], "complete")
         self.assertEqual(after["best"], job["pending"]["bundle"])
         self.assertEqual((self.base / "control.png").read_bytes(), png(1))
@@ -149,6 +181,33 @@ class Approval(unittest.TestCase):
         path.write_text(json.dumps(data))
         self.call("status", reject="signature record")
         path.write_bytes(before)
+        self.call("restart", "--reason", "independent next revision")
+        self.assertEqual(self.call("status")["best"], after["best"])
+        self.submit()
+        for role in crew.VISUAL:
+            self.receipt(role)
+        self.call("advance")
+        self.submit("performance")
+        self.call("packet", crew.VISUAL[0], reject="role not requested")
+        for role in crew.ACTING:
+            self.receipt(role)
+        self.call("advance")
+        self.submit("release", reject="identical to the incumbent")
+        visual = self.files / "visual.json"
+        before = visual.read_bytes()
+        changed = json.loads(before)
+        changed["lighting"] = "darker"
+        visual.write_text(json.dumps(changed))
+        self.submit("release", reject="visual changed")
+        visual.write_bytes(before)
+        performance = self.files / "performance.json"
+        changed = json.loads(performance.read_bytes())
+        changed["inputs"] = "new calibration"
+        performance.write_text(json.dumps(changed))
+        self.submit("release", reject="performance changed")
+        self.call("restart", "--stage", "performance", "--reason", "inputs changed")
+        renewed = self.submit("performance")
+        self.assertEqual(len(renewed["pending"]["carried_roles"]), 2)
         (self.vault / "objects" / after["best"] / "delivery" / "sample.moc3").unlink()
         self.call("status", reject="altered")
 
@@ -174,6 +233,9 @@ class Approval(unittest.TestCase):
         self.call("review", str(p), reject="different job")
         self.call("reject", "--reason", "same regression")
         self.submit(reject="retired")
+        self.call("submit", "--stage", "visual", "--files", "submission", "--maker", "maker",
+                  "--method", "renamed", "--preserve", "jaw", "--change", "same",
+                  "--limit", "single", reject="relabeled")
 
     def test_rejected_and_unknown(self):
         for verdict in ("fail", "unknown"):
@@ -215,6 +277,7 @@ class Approval(unittest.TestCase):
 
     def test_busy_vault(self):
         (self.vault / ".busy").mkdir()
+        self.assertTrue(self.call("status")["busy"])
         self.call("pause", reject=".busy")
 
     def test_no_reinit_or_baseline_tampering(self):
@@ -227,6 +290,7 @@ class Approval(unittest.TestCase):
         (self.base / "control.png").write_bytes(b"wrong")
         self.call("init", "--baseline", "original", "--policy", "policy.json", reject="PNG")
         self.assertFalse((self.vault / "state.json").exists())
+        self.assertFalse(list((self.vault / "objects").iterdir()))
         (self.base / "control.png").write_bytes(png(1))
         self.call("init", "--baseline", "original", "--policy", "policy.json")
 
@@ -288,3 +352,101 @@ class Approval(unittest.TestCase):
         packet["regression"] = None
         p.write_text(json.dumps(packet))
         self.call("review", str(p), reject="invalid regression")
+
+    def test_reused_heldout(self):
+        (self.files / "held-out.png").write_bytes((self.files / "candidate.png").read_bytes())
+        self.submit(reject="duplicate held-out")
+
+    def test_incumbent_loss(self):
+        for folder in (self.base, self.files):
+            delivery = folder / "delivery"
+            delivery.mkdir()
+            (delivery / "A.moc3").write_bytes(b"MOC3" + bytes(20))
+            (delivery / "t.png").write_bytes(png(1))
+            refs = {"Moc": "A.moc3", "Textures": ["t.png"]}
+            if folder == self.base:
+                refs["Expressions"] = [{"File": "smile.exp3.json"}]
+                (delivery / "smile.exp3.json").write_text('{"Parameters":[]}')
+            (delivery / "A.model3.json").write_text(json.dumps({"FileReferences": refs}))
+        runtime = self.files / "runtime.json"
+        runtime.write_text("{}")
+        with self.assertRaisesRegex(ValueError, "smile.exp3.json") as caught:
+            crew.compare_delivery(self.base, self.files)
+        losses = json.loads(str(caught.exception).split("retirements ")[1])
+        runtime.write_text(json.dumps({"retirements": {k: "merged into smile control" for k in losses}}))
+        self.assertEqual(crew.compare_delivery(self.base, self.files), losses)
+
+    def test_blind_copies_and_nonclobber(self):
+        self.submit()
+        self.call("packet", crew.VISUAL[0], "--out", "review.json", "--materialize", "coded")
+        report = self.root / "review.json"
+        packet = json.loads(report.read_bytes())
+        self.assertEqual(self.call("packet", crew.VISUAL[0]), packet)
+        self.assertNotIn("control.png", report.read_text())
+        self.assertFalse(set(packet) & {"bundle", "baseline", "brief"})
+        self.assertEqual(packet["view"], crew.digest(crew.canonical(crew.manifest(self.root / "coded"))))
+        self.call("packet", crew.VISUAL[0], "--out", "review.json", "--materialize", "unused",
+                  reject="review.json")
+        self.assertFalse((self.root / "unused").exists())
+        copies = list((self.root / "coded").iterdir())
+        self.assertEqual(len(copies), 4)
+        self.assertEqual({file.read_bytes() for file in copies},
+                         {file.read_bytes() for file in self.files.glob("*.png")})
+        self.assertFalse({file.name for file in copies} & {f.name for f in self.files.iterdir()})
+        self.call("packet", crew.VISUAL[0], "--out", "review.json", reject="review.json")
+        self.call("packet", crew.VISUAL[0], "--materialize", "control/nested", reject="separate")
+        self.call("packet", crew.VISUAL[0], "--out", "control/no.json", reject="outside")
+
+    def test_legacy_pending_submission(self):
+        self.submit()
+        path = self.vault / "state.json"
+        data = json.loads(path.read_bytes())
+        del data["job"]["carried"]
+        path.write_text(json.dumps(data))
+        self.call("packet", crew.VISUAL[0], reject="older pending")
+        self.assertEqual(self.call("upgrade")["repairs"], {})
+        self.submit()
+        self.call("upgrade", reject="only legacy")
+
+    def test_still_video_rejected(self):
+        path = self.root / "static.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "color=red:s=32x32:d=0.25", "-c:v", "mpeg4", str(path)], check=True)
+        with self.assertRaisesRegex(ValueError, "movement"):
+            crew.media(path, clip=True)
+
+    def test_reencoded_baseline(self):
+        self.vault = self.root / "duplicate-anchor"
+        data = png(1)
+        note = b"tEXtKey\0Value"
+        metadata = struct.pack(">I", len(note) - 4) + note + struct.pack(">I", zlib.crc32(note))
+        (self.base / "held-control.png").write_bytes(data[:-12] + metadata + data[-12:])
+        self.call("init", "--policy", "policy.json", "--baseline", "original", reject="duplicate baseline")
+        self.assertFalse((self.vault / "state.json").exists())
+
+    def test_missing_blind_assignment(self):
+        self.submit()
+        state = self.vault / "state.json"
+        data = json.loads(state.read_bytes())
+        del data["job"]["views"][crew.VISUAL[0]]
+        state.write_text(json.dumps(data))
+        self.call("packet", crew.VISUAL[0], reject="blind role")
+
+    def test_audio_contract(self):
+        quiet = self.root / "quiet.mp4"
+        clip(quiet, 1)
+        with self.assertRaisesRegex(ValueError, "audio"):
+            crew.media(quiet, clip=True, spoken=True)
+        spoken = self.root / "spoken.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(quiet), "-f", "lavfi",
+                        "-i", "sine=frequency=400:duration=0.25", "-c:v", "copy",
+                        "-c:a", "aac", str(spoken)], check=True)
+        crew.media(spoken, clip=True, spoken=True)
+
+    def test_preserve_control_history(self):
+        self.call("pause")
+        self.call("resume", "--reason", "explicit test restart")
+        self.call("pause")
+        events = json.loads((self.vault / "state.json").read_bytes())["events"]
+        self.assertEqual([event["action"] for event in events],
+                         ["init", "pause", "resume", "pause"])

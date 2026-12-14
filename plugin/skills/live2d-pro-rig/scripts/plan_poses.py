@@ -31,6 +31,8 @@ def scalar(raw: Any) -> float:
 
 
 def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, list]:
+    if not isinstance(info, dict):
+        raise ValueError("Expected a pose inventory object")
     if not isinstance(mapping, dict) or mapping.keys() - AXES.keys():
         raise ValueError("Unknown control role")
     ids = {**AXES, **mapping}
@@ -44,8 +46,13 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, l
     if len(set(enabled.values())) != len(enabled):
         raise ValueError("Two roles cannot share a parameter in this diagnostic")
     ranges = {}
-    for role, key in enabled.items():
+    for role, key in list(enabled.items()):
         lo, hi = map(scalar, bounds[key])
+        if role not in mapping and (key not in defaults or lo == hi):
+            del enabled[role]
+            continue
+        if key not in defaults:
+            raise ValueError("Missing default for " + role)
         base = scalar(defaults[key])
         if not lo <= base <= hi or lo >= hi:
             raise ValueError("Bad interval for " + role)

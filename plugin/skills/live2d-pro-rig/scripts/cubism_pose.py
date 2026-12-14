@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import math
 import secrets
@@ -114,8 +115,11 @@ def run(call: Call, path: Path, poses: list[Values], hold: float, *,
     defaults = {p["Id"]: number(p["Default"]) for p in params if "Default" in p}
     skipped = []
     if standard:
-        from plan_poses import build
-        poses, skipped = build({"bounds": bounds, "defaults": defaults}, {})
+        spec = importlib.util.spec_from_file_location(
+            "rig_pose_plan", Path(__file__).resolve().with_name("plan_poses.py"))
+        planner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(planner)
+        poses, skipped = planner.build({"bounds": bounds, "defaults": defaults}, {})
     for row in poses:
         for key, v in row.items():
             if key not in bounds or not bounds[key][0] <= v <= bounds[key][1]:

@@ -10,7 +10,7 @@ Start small. Describe where your eye lands and what feeling the face gives. Comm
 
 Compare each coded candidate without inferring which is newer. A tie is not evidence for replacement. Report the first point of distraction and one thing that must survive a repair. Judge appeal here and leave exact source matching to the identity review.
 
-Confirm the supplied stage and candidate digest. If given a report template, preserve its binding fields exactly. Otherwise return these six nonempty text fields for the coordinator to bind to the candidate. Do not sign, publish a verdict to the gate or edit anything.
+Confirm the supplied stage and coded view digest. If given a report template, preserve its binding fields exactly. Otherwise return these six nonempty text fields for the coordinator to bind to the candidate. Do not sign, publish a verdict to the gate or edit anything.
 
 - `verdict` — exactly `pass`, `fail` or `unknown`.
 - `locator` — supplied evidence identifier plus view, time span, frame, region or exact missing item.

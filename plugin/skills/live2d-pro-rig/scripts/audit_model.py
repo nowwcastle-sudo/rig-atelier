@@ -46,7 +46,14 @@ def inside(root: Path, name: str) -> Path:
     rel = name.replace("\\", "/")
     if ".." in rel.split("/") or any(t != t.rstrip(" ") for t in rel.split("/")):
         raise ValueError("상위 폴더 참조")
-    path = (root / rel).resolve()
+    current = root
+    for part in Path(rel).parts:
+        if not any(entry.name == part for entry in current.iterdir()):
+            raise ValueError("path case mismatch or missing reference")
+        current = current / part
+        if current.is_symlink() or getattr(current, "is_junction", lambda: False)():
+            raise ValueError("linked asset")
+    path = current.resolve()
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError("누락된 파일 또는 묶음 밖 참조")
     return path
@@ -128,11 +135,22 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
               if g.get("Target") == "Parameter"}
     active_files: set[str] = set()
     vtname = model.name[:-len(".model3.json")] + ".vtube.json"
+    def references_model(name: str) -> bool:
+        try:
+            return inside(root, name) == model.resolve()
+        except (OSError, ValueError, RuntimeError):
+            return False
+
     vts: Data = {}
     if use_vts and ((root / vtname).exists() or (root / vtname).is_symlink()):
         vt = linked(vtname)
         cfg = vt.get("FileReferences", {})
-        if cfg.get("Model") and inside(root, cfg["Model"]) != model.resolve():
+        if not isinstance(cfg, dict):
+            missing.append("Invalid VTube Studio FileReferences")
+        elif any(key in cfg and not isinstance(cfg[key], str)
+                 for key in ("Model", "Icon", "IdleAnimation", "IdleAnimationWhenTrackingLost")):
+            missing.append("Invalid VTube Studio reference type")
+        elif "Model" in cfg and not references_model(cfg["Model"]):
             missing.append("동일 이름의 VTube Studio 설정이 다른 모델을 참조합니다.")
         else:
             vts = vt
@@ -212,6 +230,7 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
         if joint:
             review.append({"kind": "motion_overlap", "file": name, "ids": joint})
     mentioned = set(links) | set(writers) | {k for g in chain for k in g["inputs"]}
+    mentioned.update(key for members in groups.values() for key in members)
     if ids and mentioned - set(ids):
         review.append({"kind": "absent_from_display_info", "ids": sorted(mentioned - set(ids))})
     return {
