@@ -29,7 +29,7 @@ Define each mandatory endpoint by sight, such as the far eye nearly disappearing
 2. Identify one risk that distinguishes the routes. For a rigid portrait, compare a localized correction on a copy with a small new face branch only if the old parent structure prevents independent acting. Keep neck, ear, shoulder and nearby hair in the sample. Cropping to the eye alone hides drift.
 3. Pose center, each intended extreme and intermediate. Withhold a diagonal and an opposite-side approach. If the still itself fails, get the drawing right before adding controls. If the still passes but motion fails, check the input and first discontinuous layer. Rebuilding unrelated anatomy will contaminate the comparison.
 4. At each change keep the incumbent and vary one cause. If two fixes interact, compare incumbent, A, B and A+B under one pose and timing. A preferred A+B only establishes a combination until both single changes have also been observed.
-5. Stop on a disproved premise, exhausted limit or unresolved stop. Renaming a version or changing a seed preserves the failure count. Reopen a retired route only with new causal evidence and a different separating test.
+5. Stop on a disproved premise, exhausted limit or unresolved stop. Renaming a version or changing a seed preserves the failure count. A new causal explanation must lead to a materially different intervention and separating test. Keep the retired method closed.
 
 ## Before a large generation or rebuild
 

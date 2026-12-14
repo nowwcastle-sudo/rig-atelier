@@ -35,6 +35,12 @@ Compare holding eye contact through a head turn with noticing something first an
 
 Prove quiet, unpleasant and playful intentions with the same face before enabling blush, tears, dark overlays, comic symbols or shape swaps. Reapply an accent mid-expression and release it during a new gaze target. No residual sticker, lost lid, blocked iris or forced smile should survive. Judge a distressed pose by character specificity and expressiveness. Reserve alternate body proportions for an explicit design request.
 
+## Make the character recognizable in silence
+
+Give two takes the same listener, cue, framing and starting expression. Change what the character expects next. For reassurance the gaze might stay available as the brow eases. For teasing it might check the listener before the smile releases. Adapt these choices to the character. Ask a fresh viewer what the character was waiting for and which moment gave it away. A correct label supplied only after revealing the prompt does not count.
+
+Watch a long quiet hold and interrupt it at different points. Let a breath, a glance or an unfinished expression carry the thought. Check for synchronized loops, constant fidgeting and a forced reset on interruption. Preserve purposeful stillness. At a deep turn change the target or expression while part of the face is hidden. On return the revealed feature must already reflect the new state.
+
 ## Interrupt the performance
 
 On a silent design use the nonverbal substitution above during the hold and release. For a speaking character, test muted, speaking and interrupted versions. Enter a greeting midway through the line, cancel speech on an open vowel, redirect attention and release a wink during the new input. Confirm that live targets recover without erasing the residual mood. For the final comparison preserve continuous ordinary conversation and quiet waiting alongside selected highlights. A staged loop cannot establish readiness for unscripted input.

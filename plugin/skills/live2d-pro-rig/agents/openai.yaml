@@ -1,4 +1,4 @@
 interface:
   display_name: "Rig Atelier · Live2D character direction"
   short_description: "Direct Cubism rigs with independent visual and acting review"
-  default_prompt: "Use $live2d-pro-rig to isolate the first visual break in a Cubism portrait and plan a matched test against the strongest prior take."
+  default_prompt: "Use $live2d-pro-rig to identify the first visible break and plan a matched test against the selected art, any prior best and the required quality floor."

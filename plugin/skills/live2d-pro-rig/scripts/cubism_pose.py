@@ -1,4 +1,4 @@
-"""Cubism 5.3 공식 외부 연동으로 활성 모델의 값을 읽고 임시 자세를 대조한다."""
+"""Cubism 활성 모델의 값을 조회한다. --poses 또는 --standard를 지정하면 값을 임시로 변경하고 복원을 확인한다."""
 from __future__ import annotations
 
 import argparse
@@ -176,9 +176,13 @@ def run(call: Call, path: Path, poses: list[Values], hold: float, *,
                     raise CheckError("문서 전환")
                 send(rest)
                 time.sleep(max(0.08, hold))
+                if target(call, path) != uid:
+                    raise CheckError("문서 전환")
                 call("ClearParameterValues", model)
                 time.sleep(0.08)
                 final = read()
+                if target(call, path) != uid:
+                    raise CheckError("문서 전환")
                 if final.keys() != before.keys() or not matches(final, before):
                     raise CheckError("복원값 불일치")
                 result["restored"] = True
@@ -189,11 +193,11 @@ def run(call: Call, path: Path, poses: list[Values], hold: float, *,
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("model", type=Path, help="현재 열려 있는 .cmo3 사본 경로")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--standard", action="store_true", help="표준 ID와 실제 모델 범위로 임시 자세 생성")
-    mode.add_argument("--poses", type=Path, help="임시 입력 목록 JSON. 생략하면 조회만 실행")
+    mode.add_argument("--standard", action="store_true", help="표준 ID와 모델 범위로 자세를 생성해 미리보기 없이 즉시 적용")
+    mode.add_argument("--poses", type=Path, help="지정한 JSON 자세 목록을 임시 적용")
     parser.add_argument("--port", type=int, default=22033)
     parser.add_argument("--wait", type=int, default=90, help="연동 허용 대기 초")
     parser.add_argument("--hold-ms", type=int, default=90)

@@ -18,7 +18,7 @@ The repository distributes reusable procedures, role contracts, optional tools a
 
 ## Alternatives considered
 
-- Put project history and a complete notebook export in the package. This helps one character at the expense of portability, confidentiality and independent judgment. Instead retrieve only the disputed claim with consent.
+- Put project history and a complete notebook export in the package. This helps one character at the expense of portability, confidentiality and independent judgment. Keep authorized project records in a private archive. Transfer reusable tests into the toolkit without project identifiers.
 - Let a maker mark a checklist as complete. This reduces ceremony but cannot distinguish a self-assessment from separate review or detect replacement of evidence.
 - Issue a signing key to every agent. This strengthens attribution only if seven independent trust domains exist. It creates friction for local work without guaranteeing reviewer quality. Instead use isolated review sessions and a separate officer for final sign-off.
 - Re-run all specialists for every stage. That requires 14 findings on a clean revision. Use seven instead, carrying forward only those tied to unchanged evidence and conditions within one cycle. If proof changes, repeat that stage and the later ones. Local experimentation stays outside formal advancement.

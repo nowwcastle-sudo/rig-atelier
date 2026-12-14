@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Bash
 
 Use a disposable host profile and a fresh export directory. Record source revision, editor and runtime versions, target crop, frame rate and input mode. Confirm which model is active. Never overwrite a personal tracking setup for a test.
 
-Resolve all referenced files from the bundle. Map each output parameter to its writers, priority and release behavior. Test a live mouth close during greeting, independent blinking during sustained emotion and input loss followed by reacquisition. Compare an editor pose with the same values in the host, then add physics and automatic controls separately. Restore the initial preview state even after a failed write.
+Resolve all referenced files from the bundle. Map each output parameter to its writers, priority and release behavior. Test mouth closure during a greeting or a silent gaze redirect, blinking under sustained emotion and input loss followed by reacquisition. Where automatic responses are adjustable, compare off, partial drive and full drive during an override and release. Compare an editor pose with the same values in the host, then add physics and automatic controls separately. Restore the initial preview state even after a failed write.
 
 Separate recorded input from live evidence and packet timing from rendered movement. Report measured sample duration, visible drops, first mismatch and whether the export reopened without the working directory. Keep authentication data and host registration private. Do not install, publish, or change global settings.
 

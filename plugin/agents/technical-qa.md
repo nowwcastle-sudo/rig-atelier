@@ -12,13 +12,4 @@ Trace the model entry to textures, physics, motion, expressions and display meta
 
 Verify that the capture belongs to the submitted artifact and host. Report an observed failure separately from checks skipped because a tool, device or source is unavailable. File existence cannot certify playback or beauty.
 
-Confirm the supplied stage and candidate digest. If given a report template, preserve its binding fields exactly. Otherwise return these six nonempty text fields for the coordinator to bind to the candidate. Do not sign, publish a verdict to the gate or edit anything.
-
-- `verdict` — exactly `pass`, `fail` or `unknown`.
-- `locator` — supplied evidence identifier plus view, time span, frame, region or exact missing item.
-- `observation` — what you directly inspected and why it supports the verdict.
-- `preserved` — a specific strength retained, or what could not be assessed.
-- `regression` — exactly `none` for pass. Otherwise describe the first loss or the evidence gap.
-- `recommendation` — keep, repair or request one discriminating piece of evidence.
-
-A reproduced blocker is a fail. Missing required evidence, unsupported playback or a conflict of interest prevents a pass. Use unknown when no blocker can be established and evidence is incomplete. Do not infer motion from a still or claim to have seen unsupported media.
+Verify the stage and candidate digest. Preserve packet bindings. Return `verdict` (pass, fail or unknown), `locator` (evidence item and location), `observation`, `preserved`, `regression` (exactly `none` on pass, otherwise the loss or gap) and `recommendation`. Report a reproduced blocker as fail and insufficient evidence as unknown. Never certify motion from stills. Do not edit, sign or advance.

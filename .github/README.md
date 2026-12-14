@@ -10,7 +10,7 @@ Ask for a bounded diagnosis, for example:
 
 > The mouth drifts on a three-quarter turn. Compare the head-only, speech-only and combined cases. Keep the strongest existing smile. Give me the first failing pose, one reversible intervention and the held-out test. Do not edit anything yet.
 
-For a new model, begin with an approved drawing, an independent angle and the intended viewing size. Preserve the strongest prior take when available. Try the same line with two different intentions, or one silent event with different reactions. Check the interruption and return before multiplying expressions. The skill includes the procedures, optional local analyzers and an opt-in NotebookLM research workflow.
+Begin exploration with the selected drawing and intended viewing size. Reserve an independent angle for formal comparison. Record any external quality floor separately from the improvement you want to demonstrate. Preserve the strongest prior take when available. Try the same line with two different intentions, or one silent event with different reactions. Check the interruption and return before multiplying expressions. The [evidence workflow](../plugin/skills/live2d-pro-rig/references/evidence.md) supports offline records and ongoing NotebookLM capture when authorized for that project.
 
 ## Install
 
@@ -28,7 +28,7 @@ claude plugin marketplace add ./
 claude plugin install rig-atelier@rig-atelier-market
 ~~~
 
-To install directly from GitHub, replace the local marketplace path with the repository slug in `owner/rig-atelier` format. Restart or reload your host after installation. Confirm the skill and selected role are available before assigning work. Claude Code can discover native agent definitions. On other hosts, use the role instructions through your host's delegation mechanism. A role file alone does not start another agent. For a plain skill reader, open the plugin folder and follow the relative links. Keep all files together.
+To install directly from GitHub, replace the local marketplace path with the repository slug in `owner/rig-atelier` format. Restart or reload your host after installation. Confirm the skill and selected role are available before assigning work. Claude Code can discover native agent definitions. On other hosts, use the role instructions through your host's delegation mechanism. A role file alone does not start another agent. A standalone copy of the skill folder supports diagnosis and local probes. Keep the full plugin together for managed reviews.
 
 ## What runs
 

@@ -353,6 +353,26 @@ class Approval(unittest.TestCase):
         p.write_text(json.dumps(packet))
         self.call("review", str(p), reject="invalid regression")
 
+    def test_review_must_identify_real_evidence_and_provide_content(self):
+        self.submit()
+        p = self.receipt(crew.VISUAL[0], submit=False)
+        packet = json.loads(p.read_text())
+        filename = packet["locator"].split()[0]
+        for key, value, error in [
+            ("observation", "?? ?", "incomplete findings"),
+            ("regression", " NONE ", "unresolved regression"),
+            ("locator", filename + ".bak", "cite a coded filename"),
+            ("locator", "other-" + filename, "cite a coded filename"),
+            ("locator", "other+" + filename, "cite a coded filename"),
+            ("locator", filename + "..bak", "cite a coded filename"),
+            ("locator", filename + "/other.png", "cite a coded filename"),
+        ]:
+            with self.subTest(key=key, value=value):
+                p.write_text(json.dumps({**packet, key: value}))
+                self.call("review", str(p), reject=error)
+        p.write_text(json.dumps({**packet, "locator": f"왼쪽 눈 ({filename}), f3"}))
+        self.call("review", str(p))
+
     def test_reused_heldout(self):
         (self.files / "held-out.png").write_bytes((self.files / "candidate.png").read_bytes())
         self.submit(reject="duplicate held-out")
@@ -407,6 +427,36 @@ class Approval(unittest.TestCase):
         self.assertEqual(self.call("upgrade")["repairs"], {})
         self.submit()
         self.call("upgrade", reject="only legacy")
+
+    def test_reissue_pending_old_locator_format_without_retiring_method(self):
+        self.submit()
+        self.receipt(crew.VISUAL[0])
+        path = self.vault / "state.json"
+        state = json.loads(path.read_bytes())
+        job = state["job"]
+        del job["intent"]["receipt_format"]
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        receipt = job["receipts"][crew.VISUAL[0]]
+        packet = json.loads(bytes.fromhex(receipt["raw"]))
+        packet["regression"] = " NONE "
+        receipt["raw"] = crew.canonical(packet).hex()
+        path.write_bytes(crew.canonical(state))
+        self.assertEqual(self.call("upgrade")["repairs"], {})
+        history = json.loads(path.read_bytes())["history"]
+        self.assertEqual(history[-1]["receipts"], job["receipts"])
+        self.submit()
+        self.call("upgrade", reject="only legacy")
+
+    def test_migration_cannot_clear_an_existing_veto(self):
+        self.submit()
+        self.receipt(crew.VISUAL[0], verdict="fail")
+        path = self.vault / "state.json"
+        state = json.loads(path.read_bytes())
+        job = state["job"]
+        del job["intent"]["receipt_format"]
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        path.write_bytes(crew.canonical(state))
+        self.call("upgrade", reject="blocking findings")
 
     def test_still_video_rejected(self):
         path = self.root / "static.mp4"

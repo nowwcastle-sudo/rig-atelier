@@ -12,7 +12,7 @@ Give a fresh reviewer the images or motion before the maker's rationale. Capture
 |---|---|---|
 | Is the character still appealing? | A quiet, uncaptioned hold is expressive at viewing size and retains the approved defining traits. | Sharper individual parts leave a vacant stare or a smile that feels pasted on. |
 | Does the identity travel? | Both sides, intermediate diagonal and a held-out view preserve the same person and plausible plane changes. | Unmotivated widening, a crushed iris, a popping ear or a hair break appears. Intentional occlusion at a deep angle is valid when entry and return are continuous. |
-| Does the acting read? | Different intentions remain intelligible on the same line without effect stickers, and the next input can arrive mid-beat. | Only labels or tears distinguish the takes, or an interruption forces a blank reset. |
+| Does the acting read? | A viewer can distinguish the intended responses to the same line or silent event, including the quiet wait and an interruption, without effect stickers. | Only labels or tears distinguish the takes, or an interruption forces a blank reset. |
 | Does the movement hold together? | Real-time playback, adjacent frames around the weakest moment and recovery all support the reading. | A missing transition, visibly doubled lid, floating strap or unintended input reversal occurs even once on a required route. |
 | Does it work in the intended host? | Clean reopen, export, matched replay, idle and loss of input recover correctly. | An apparently good editor preview conceals missing textures, frozen controls or a runtime-only seam. |
 

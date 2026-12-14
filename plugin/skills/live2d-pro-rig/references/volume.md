@@ -14,7 +14,7 @@ Use an existing untextured or painted guide when it answers a specific depth que
 | Paper-flat brow or blade-like nose | Compare flat silhouette, untextured volume if available and final shading. | Stagger forehead, orbital recess, cheek arc, muzzle and jaw-to-neck transition in depth. Hand the bridge line to the outer contour as it becomes visible. |
 | Far eye turns into a slit | Hold aperture and gaze, inspect canthi and the last visible fragment on both sides of occlusion. | Mask the far corner as the nose passes. Preserve the iris curvature and expression without forcing constant visible area. |
 | Smile cuts through the side silhouette | Turn off lip line, shadow and outline separately. | Shorten or hide the far corner before contour collision. Keep the speaking aperture and philtrum on the near plane. |
-| Hair reads as sculpted clay | Check the unlit masses, ear gaps and taper without highlights. | Compress strands into the gathering point before flaring. Vary dominant masses, then supporting locks and flyaways. A specular band cannot replace missing negative space. |
+| Hair reads as sculpted clay | Check the unlit masses, ear gaps and taper. | Trace [shape and timing separately](dynamics.md#trace-visible-motion-to-its-driver). For tied hair show compression into the tie before the lengths flare. |
 | Side tie drifts across the head | Track its attachment relative to the skull through yaw and pitch. | Preserve the actual tie point and let projection change its apparent position. Derive the back shape from tension and flow when the drawing leaves it unknown. |
 
 ## Follow one surface through the turn

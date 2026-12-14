@@ -59,8 +59,8 @@ def read(path):
 
 
 def usable(text):
-    return isinstance(text, str) and text.strip().lower() not in {
-        "", "?", "tbd", "todo", "pass", "unknown", "none", "n/a", "ok", "..."
+    return isinstance(text, str) and any(c.isalnum() for c in text) and text.strip().lower() not in {
+        "tbd", "todo", "pass", "unknown", "none", "n/a", "ok"
     }
 
 
@@ -367,12 +367,13 @@ def validate_receipt(job, policy, raw):
     require(isinstance(report["regression"], str), "invalid regression")
     if report["verdict"] != "pass":
         require(usable(report["regression"]), "missing reason for hold")
-    require(report["verdict"] != "pass" or report["regression"].strip().lower() == "none",
+    require(report["verdict"] != "pass" or report["regression"] == "none",
             "pass with unresolved regression")
     if report["verdict"] == "pass":
         role = report["role"]
         if role in job["views"]:
-            require(any(alias in report["locator"] for alias in job["views"][role]),
+            tokens = re.split(r"""[\s,;:()\[\]{}'"`“”‘’]+""", report["locator"])
+            require(any(token.removesuffix(".") in job["views"][role] for token in tokens),
                     "cite a coded filename in the locator")
         if role in ACTING:
             require(report["playback_mode"] in ("human-realtime", "verified-video-host"),
@@ -584,7 +585,7 @@ def run(args, vault):
             scopes = conditions(folder, args.stage, args.preserve)
             carried, _, _ = carry(state, vault, args.stage, scopes)
             intent = dict(makers=sorted(makers), method=method, change=args.change,
-                          preserve=args.preserve, limit=args.limit)
+                          preserve=args.preserve, limit=args.limit, receipt_format="exact-locator")
             state["job"] = dict(project=state["project"], id=secrets.token_hex(16),
                                 stage=args.stage, bundle=token, baseline=state["best"],
                                 brief=digest(canonical(intent)), intent=intent, receipts={},
@@ -602,7 +603,11 @@ def run(args, vault):
         else:
             require(job, "no submission")
             if cmd == "upgrade":
-                require("carried" not in job, "only legacy submissions can be migrated")
+                check_brief(job)
+                require("carried" not in job or "receipt_format" not in job["intent"],
+                        "only legacy submissions can be migrated")
+                require(all(parse(bytes.fromhex(r["raw"]))["verdict"] == "pass"
+                            for r in job["receipts"].values()), "resolve blocking findings before migration")
                 state.update(cycle={}, next="visual")
                 job.update(outcome=cmd, reason="reissue coded review packets")
                 state["history"].append(job)
@@ -664,7 +669,6 @@ def run(args, vault):
                                 "not cleared by " + r)
                     if job["stage"] == "release":
                         check_history(vault, state)
-                    if job["stage"] == "release":
                         job["event_count"] = len(state.get("events", []))
                     if cmd == "seal":
                         require(job["stage"] == "release", "seal only at release")

@@ -27,25 +27,19 @@ Load only the relevant rows. A narrow repair can start at its symptom. Use the p
 | Candidate comparison, revision request or release | [Review](references/review.md) | What changed, at which view, and did a protected quality regress? |
 | Showcase comparison, conflicting claims, session handoff or NotebookLM | [Evidence](references/evidence.md) | What did we observe, what remains conjecture and which decision changed? |
 
-## Keep direction separate from acceptance
+## First build and independent review
 
-For non-speaking characters use the [silent performance substitution](references/acting.md#silent-performance-substitution) wherever a speech check appears, including agent handoffs. Do not invent phonemes or grade a missing voice.
+1. In Direction, separate the identity master, strongest prior take, any external quality floor and the required visible range. A front drawing supports exploration. Reserve an independent angle for adoption.
+2. Reassemble neutral in Artwork, then use Volume for the weakest turn. Compare master against neutral and the reserved view against its matched output. Obtain separate appeal and identity readings before expanding motion.
+3. Use Acting and Review for two opposing intentions, interruption and return. Apply the [silent substitution](references/acting.md#silent-performance-substitution) throughout a non-speaking project, including handoffs. Check Runtime in the actual host.
 
-### First build
-1. Read Direction and register the selected artwork even when there is no previous model. Agree on a separate unseen view for testing. A front-only brief allows exploration. Hold adoption until an independent angle reference exists.
-2. Read Artwork to reassemble neutral and expose hidden fill. Use Volume for the weakest turn. Compare both pairs (master vs neutral, reserved view vs matched output) without disclosing which is newer.
-3. The coordinator obtains separate aesthetic and identity findings before scaling motion. A maker can diagnose a failure but cannot clear it. For managed work use the [visual stage](../../CONTROL.md#review-sequence). For unmanaged work explicitly record whose judgment is missing.
-4. Read Acting and Review. Use the same line or silent event with opposing intentions. Interrupt it. Open Runtime for the actual host test. An attractive isolated pose never clears the performance or release stage.
+For standalone diagnosis, work on a copy. Give independent readers coded views at audience size and capture the first break before disclosing intent. Record missing judgments. A maker's self-check cannot clear a stage.
 
-### Handoff and adoption
-
-If only this skill directory is available, assign the relevant craft role to one worker on a copy. Give separate first readers only coded views and the intended screen size. Collect their location, observation, preserved quality, regression, verdict and recommendation. Hold adoption for a missing reference, unsupported playback, a visual veto or a changed file. A single host may record a self-check and prepare a coded handoff. Without another evaluator leave independent review pending. This local advisory path needs no parent directory. For formal review install the complete Rig Atelier plugin.
-
-With the complete plugin, when assigning a specialist, use the [role handoffs](../../ROLES.md) to supply only the relevant evidence. When planning a managed advance, **read the plugin's [control procedure](../../CONTROL.md) first**. Follow its actual stage requirements and refusal path. The producer supplies candidates. A separate reviewer can withhold adoption for lost appeal even after every technical check passes. Record unavailable reviewers as missing. A standalone copy without the controller can diagnose or prepare review material. Leave managed advancement pending.
+For managed work, open the full plugin's `CONTROL.md` and `ROLES.md` before dispatch. Use the controller's evidence, veto and carry rules. Without the full package leave formal advancement pending.
 
 ## Optional tools
 
-For a one-way path or visible pop, follow [paired tests](references/paired-tests.md) with [check_sweep](scripts/check_sweep.py) or [check_trace](scripts/check_trace.py). For editor readback start with [cubism_pose](scripts/cubism_pose.py), then [plan_poses](scripts/plan_poses.py) on a disposable copy only. For export comparisons use [audit_model](scripts/audit_model.py) as described in [Runtime](references/runtime.md). Never infer a visual pass from their exit codes.
+Use [check_sweep](scripts/check_sweep.py) for one-way motion, [check_trace](scripts/check_trace.py) for timing and [audit_model](scripts/audit_model.py) for exports. For editor tests first read the [probe procedure](references/paired-tests.md#optional-local-cubism-editor-probe). [cubism_pose](scripts/cubism_pose.py) can change live inputs. [plan_poses](scripts/plan_poses.py) runs offline.
 
 ## Never trade away the performance
 

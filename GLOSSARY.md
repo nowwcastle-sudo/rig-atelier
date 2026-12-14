@@ -8,6 +8,8 @@ A character production and review vocabulary for creators and coordinators.
 
 **Incumbent** is the strongest accepted performance for comparison. A new character can have a master without an incumbent.
 
+**Quality floor** is a required behavior drawn from an agreed comparison. It can come from another character. Meeting it does not demonstrate the intended improvement or replace the identity master.
+
 **Candidate** is one proposed revision with a named change and qualities to preserve.
 
 **Held-out view** is a reference angle withheld during fitting. It checks whether the character survives a view the maker did not tune.

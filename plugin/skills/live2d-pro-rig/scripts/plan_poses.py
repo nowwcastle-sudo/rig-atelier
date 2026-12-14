@@ -1,4 +1,4 @@
-"""Build reproducible diagnostic poses from a Cubism inventory, not a fixed avatar."""
+"""Build diagnostic poses offline. Verify control polarity before applying them."""
 from __future__ import annotations
 
 import argparse
@@ -85,16 +85,27 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, l
         push(**{role: 1.0})
     for yaw, pitch in product((-1, -0.5, 0, 0.5, 1), repeat=2):
         push(yaw=yaw, pitch=pitch)
+    # At a pinned default the usual sampling direction can produce only rest.
+    # Probe the available range without assigning a meaning to either endpoint.
+    def excursion(role: str, fraction: float) -> float:
+        if role in ranges:
+            low, base, high = ranges[role]
+            if (fraction > 0 and base == high) or (fraction < 0 and base == low):
+                return -fraction
+        return fraction
+
     for yaw in (-1, -0.8, 0, 0.8, 1):
         for form, mouth in product((-0.7, 0, 0.7), (0, 0.05, 0.18, 0.55, 1)):
-            push(yaw=yaw, form=form, open=mouth)
+            push(yaw=yaw, form=form, open=excursion("open", mouth))
         for left, right in [(-1, -1), (-1, 0), (0, -1), (-0.5, -0.5)]:
-            push(yaw=yaw, left=left, right=right)
+            lids = dict(left=excursion("left", left), right=excursion("right", right))
+            push(yaw=yaw, **lids)
             for look in (-1, 1):
-                push(yaw=yaw, left=left, right=right, look=look)
+                push(yaw=yaw, look=look, **lids)
         for sign in (-1, 1):
             push(yaw=yaw, pitch=0.6, roll=0.7 * sign, body=-0.6 * sign)
-            push(yaw=yaw, pitch=-0.6, left=-0.55, right=-0.55, form=0.7, open=0.25)
+        push(yaw=yaw, pitch=-0.6, left=excursion("left", -0.55),
+             right=excursion("right", -0.55), form=0.7, open=excursion("open", 0.25))
     if len(poses) < 2:
         raise ValueError("No variable axis. Check the explicit role mapping.")
     # Explicit neutral frame for reuse by players that have no restoration step.

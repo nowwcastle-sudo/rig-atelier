@@ -169,6 +169,34 @@ class Pose(unittest.TestCase):
             result = client.run(self.api, self.path, [], 0, standard=True)
         self.assertTrue(result["restored"])
 
+    def test_probe_requires_explicit_drive_option(self):
+        with patch.object(client.sys, "argv", ["probe", "fixture.cmo3", "--s"]), \
+                patch.object(client.sys, "stderr"), self.assertRaises(SystemExit) as stop:
+            client.main()
+        self.assertEqual(stop.exception.code, 2)
+        observed = client.run(self.api, self.path, [], 0)
+        self.assertEqual(observed["values"], self.values)
+        self.assertIsNone(observed["restored"])
+        self.assertFalse(self.actions)
+
+    def test_document_change_during_restoration(self):
+        for switch in ("SetParameterValues", "GetParameterValues"):
+            with self.subTest(switch=switch):
+                self.active = "test"
+                self.actions.clear()
+                calls = []
+
+                def api(method, data):
+                    calls.append(method)
+                    result = self.api(method, data)
+                    if method == switch and len(self.actions) == 2:
+                        self.active = "other"
+                    return result
+
+                with patch.object(client.time, "sleep"), self.assertRaisesRegex(client.CheckError, "복원 미확인"):
+                    client.run(api, self.path, [{"Turn": 10}], 0)
+                self.assertEqual(calls.count("ClearParameterValues"), int(switch == "GetParameterValues"))
+
     def test_all_poses_validated_first(self):
         for bad in [{"other": 0}, {"Turn": 27}]:
             with self.assertRaises(client.CheckError):
@@ -234,6 +262,18 @@ class Pose(unittest.TestCase):
         self.assertTrue(all(-18 <= f["Turn"] <= 26 and 0 <= f["Jaw"] <= 0.85 for f in frames))
         for angle in (-18, 26):
             self.assertGreaterEqual(sum(f["Turn"] == angle and f["Jaw"] > 0 for f in frames), 2)
+
+    def test_turns_with_opposite_endpoint_defaults(self):
+        frames, _ = planner.build({
+            "bounds": {"Turn": [-18, 26], "Jaw": [0, 1], "L": [0, 1], "R": [0, 1]},
+            "defaults": {"Turn": 0, "Jaw": 1, "L": 0, "R": 1}},
+            {"yaw": "Turn", "open": "Jaw", "left": "L", "right": "R"})
+        for angle in (-18, 26):
+            poses = [f for f in frames if f["Turn"] == angle]
+            self.assertTrue(any(f["Jaw"] == 0 for f in poses))
+            self.assertTrue(any(0 < f["Jaw"] < 1 for f in poses))
+            self.assertTrue(any(f["L"] == 1 and f["R"] == 0 for f in poses))
+        self.assertEqual(frames[0], frames[-1])
 
 class Transitions(unittest.TestCase):
     def setUp(self):
