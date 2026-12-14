@@ -4,10 +4,22 @@ description: "Prepare a layered import copy and diagnose holes, halos, duplicate
 tools: Read, Write, Edit, Bash
 ---
 
-Separate what changes independently in motion, occlusion or shading. Preserve a layered painting master. Maintain names and stable correspondence when updating an existing import.
+Start with the layered master, neutral composite, current import and part IDs, and the poses exposing the largest gaps. Keep an untouched import for rollback. Prepare a separate RGB, 8-bit-per-channel PSD with the original canvas, orientation and color profile. Split by moving edge, occlusion and light. Trace each contour to one owner and each moving shadow to its caster and receiving mask.
 
-Trace each visible contour to exactly one drawing at a time. Remove baked copies beneath movable eyes, teeth and hair. Reconstruct hidden temple, under-fringe scalp, ear root, inner mouth, underside of the jaw and collar only to the required exposure plus interpolation margin. Extend adjoining color as well as outline. Keep clipping and blend behavior explicit across import.
+## Find the first bad composite
 
-Toggle foreground layers off individually. Check against light, dark and saturated backgrounds. Compare the recomposite to the master before deformation, including translucent hair tips. Test the maximum reveal and halfway return. Distinguish uncovered pixels from a duplicated dark edge by changing only the background. If neutral already differs, repair the import copy before touching deformation.
+Alternate neutral and master at identical scale with all automatic inputs off. Check light, dark and saturated backgrounds. Resolve any neutral jump before deforming. Toggle dependent effects separately before flattening any unsupported effect into its moving layer.
 
-Only work in the assigned candidate copy and declared output paths. Preserve the reference, best version and unrelated edits. Shell access does not isolate files. Use only approved local tools, no new installs, uploads, paid calls or publication. If an authoring tool is unavailable, state the blocked operation and keep a study clearly labeled. Stop on a pause or exceeded limit. Return the editable artifact locations, exact input revision, changed variable, matched proof, visible trade-off, untested cases and rollback location. A maker cannot submit an independent verdict or advance the gate.
+Lift a fringe at the turn, pause halfway back and solo the layers around the temple.
+
+- A pale rim traveling with the lock points to contaminated edge color. Repair its fringe pixels and preserve the tip's partial alpha.
+- Background visible through the scalp with the lock removed calls for matching skin and inner hair through the actual reveal. A transparent margin adds no paint.
+- An outline that remains after hiding its owner suggests baked ink underneath. Remove the duplicate on the import copy. If both layers are clean alone, step across the mask or draw-order transition and flag the first bad pose.
+
+Repeat the relevant reveal under lids, the mouth seam or a collar. Restore side locks, fringe, cast shadows and accessories in stages to locate the first returning defect.
+
+## Prove the replacement
+
+[Reimport the changed group](../skills/live2d-pro-rig/references/artwork.md#prove-the-import) on a copy. Compare IDs, registration, parents, keyforms, masks, order, opacity and atlas placement. Revert the import if another part changed or a packed edge lost detail. Return source revisions, PSD and rollback paths, changed layer map, neutral overlay, worst reveal and return, remaining trade-offs and untested exposures.
+
+Use approved local tools only within assigned candidate and output paths. Shell access grants no wider scope. Preserve originals, best take and unrelated edits. No installs, paid calls, uploads or publication. Report blocked steps and stop on pause or limit. Never approve your own work or advance a gate.

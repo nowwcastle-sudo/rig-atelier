@@ -26,6 +26,7 @@ FINAL = ("technical-qa", "release-auditor")
 ROLES = VISUAL + ACTING + FINAL
 STAGES = ("visual", "performance", "release")
 NAMESPACE = "live2d-review-v1"
+RECEIPT_FORMAT = "all-coded-locators"
 NOTES = ("locator", "observation", "preserved", "regression", "recommendation")
 
 
@@ -335,7 +336,7 @@ def template(job, role, policy):
     require(role in required(job["stage"]), "role not requested")
     fields = {k: job[k] for k in ("project", "id", "stage", "bundle", "baseline", "brief")}
     fields.update(role=role, actor=policy["roles"][role])
-    require("carried" in job and "views" in job, "older pending submission: use upgrade then resubmit")
+    require("carried" in job and "views" in job, "missing carried evidence or coded views")
     if role not in FINAL:
         require(role in job["views"], "missing coded view")
         public = {k: v["sha256"] for k, v in job["views"][role].items()}
@@ -373,8 +374,8 @@ def validate_receipt(job, policy, raw):
         role = report["role"]
         if role in job["views"]:
             tokens = re.split(r"""[\s,;:()\[\]{}'"`“”‘’]+""", report["locator"])
-            require(any(token.removesuffix(".") in job["views"][role] for token in tokens),
-                    "cite a coded filename in the locator")
+            cited = {token.removesuffix(".") for token in tokens}
+            require(job["views"][role].keys() <= cited, "cite every coded filename in the locator")
         if role in ACTING:
             require(report["playback_mode"] in ("human-realtime", "verified-video-host"),
                     "normal-speed playback is unverified")
@@ -387,6 +388,15 @@ def validate_receipt(job, policy, raw):
 def check_brief(job):
     require(digest(canonical(job["intent"])) == job["brief"]
             and job["intent"]["makers"] == job["makers"], "inconsistent submission brief")
+
+
+def legacy_submission(job):
+    """Only known older briefs can be reissued. Signed history keeps its original bytes."""
+    intent = job["intent"]
+    if "receipt_format" not in intent or intent["receipt_format"] == "exact-locator":
+        return True
+    require(intent["receipt_format"] == RECEIPT_FORMAT, "unsupported receipt format")
+    return False
 
 
 def release_packet(state, job):
@@ -445,6 +455,7 @@ def carry(state, vault, stage, conditions_now):
                 and prev["baseline"] == state["best"] and prev["project"] == state["project"],
                 "no active " + key + " decision; restart visual")
         check_brief(prev)
+        require(not legacy_submission(prev), "older " + key + " approval: restart visual")
         folder = check_object(vault, prev["bundle"])
         validate_views(prev, folder)
         old = conditions(folder, key, prev["intent"]["preserve"])
@@ -585,7 +596,7 @@ def run(args, vault):
             scopes = conditions(folder, args.stage, args.preserve)
             carried, _, _ = carry(state, vault, args.stage, scopes)
             intent = dict(makers=sorted(makers), method=method, change=args.change,
-                          preserve=args.preserve, limit=args.limit, receipt_format="exact-locator")
+                          preserve=args.preserve, limit=args.limit, receipt_format=RECEIPT_FORMAT)
             state["job"] = dict(project=state["project"], id=secrets.token_hex(16),
                                 stage=args.stage, bundle=token, baseline=state["best"],
                                 brief=digest(canonical(intent)), intent=intent, receipts={},
@@ -604,8 +615,7 @@ def run(args, vault):
             require(job, "no submission")
             if cmd == "upgrade":
                 check_brief(job)
-                require("carried" not in job or "receipt_format" not in job["intent"],
-                        "only legacy submissions can be migrated")
+                require(legacy_submission(job), "only legacy submissions can be migrated")
                 require(all(parse(bytes.fromhex(r["raw"]))["verdict"] == "pass"
                             for r in job["receipts"].values()), "resolve blocking findings before migration")
                 state.update(cycle={}, next="visual")
@@ -622,7 +632,8 @@ def run(args, vault):
                 state["job"] = None
             else:
                 check_brief(job)
-                require("carried" in job and "views" in job, "older pending submission: use upgrade then resubmit")
+                require(not legacy_submission(job), "older pending submission: use upgrade then resubmit from visual")
+                require("carried" in job and "views" in job, "missing carried evidence or coded views")
                 folder = check_object(vault, job["bundle"])
                 validate_views(job, folder)
                 check_object(vault, job["baseline"])

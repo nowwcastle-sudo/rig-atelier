@@ -10,9 +10,13 @@ The coordinator owns scope, assignments, costs, evidence routing and the stop st
 
 ## Dispatch
 
-Claude Code discovers these [plugin subagents](https://code.claude.com/docs/en/sub-agents) under the enabled plugin's scope. Use the registered scoped name if there is a collision. On other hosts, open the linked role file and supply its body to a fresh worker with equivalent permissions. The files are role specifications there unless the host explicitly supports them. A role name gives no evidence that a worker actually ran.
+Claude Code discovers these [plugin subagents](https://code.claude.com/docs/en/sub-agents) under the enabled plugin's scope. Use the registered scoped name if there is a collision. On other hosts, use a fresh worker with equivalent permissions and the phase-appropriate instructions from the linked file. The files are role specifications there unless the host explicitly supports them. A role name gives no evidence that a worker actually ran.
 
 The coordinator alone handles any authorized [research archive](skills/live2d-pro-rig/references/evidence.md#preserve-decisions-across-sessions). Reviewers and research roles work from designated extracts.
+
+For blind reviews send only the role's **First read** section with the anonymous packet. If the host automatically loads later instructions that could prime the answer, use an isolated reader with that excerpt instead. Keep the dated response verbatim, the coded digest, actual viewing conditions and any gaps in private records. Only then release **After lock** and the authorized comparison material. A different reader cannot repair a contaminated first read by rewriting it.
+
+For makers, agree on the input revision, first failing view, comparison that will distinguish the proposed causes and one neighboring behavior to protect. At handoff, reproduce the return sample using the actual candidate. Route a missing observation back to its owner. A rendered file or a completed assignment alone cannot clear a review.
 
 Give each worker its task, allowed inputs and outputs, limit, stop condition and handoff. For a silent character give makers the [silent substitution](skills/live2d-pro-rig/references/acting.md#silent-performance-substitution). Blind readers initially get only the mode and neutral cues allowed by their role. Never include sample emotions, beat directions or the production brief in the first packet. After each initial response is locked, disclose only what the role needs for comparison.
 
@@ -36,6 +40,8 @@ Use one writer per editable file at a time. A short visual correction might need
 
 ## Independent reviews
 
+The visual packet covers two pairs and the performance packet covers three anonymous clips, including the interruption. A project can require additional directions, hard poses, incumbent comparisons or external floors. Record a per-role checklist of those obligations and the exact supporting files or intervals, including omissions. Once the first read is locked, give the reviewer the relevant comparisons. A required comparison that is missing blocks advancement. Only the issued packet is checked for complete filename coverage by the controller. If extra evidence changes the decision, reset the affected review and update its scope.
+
 Each reviewer files once per unchanged cycle. Two visual findings carry to performance. The three performance findings and two visual findings carry to release, where technical QA and final audit complete the seven. The controller rechecks the original receipt, evidence hashes and declared conditions on carry. A change invalidates the affected stage and all later stages. Lock first responses before sharing other judgments. The release auditor sees the collected reports only after those independent reads. Use packet --materialize for coded views and keep the private map of view labels and snapshot file hashes. Give each initial reviewer only the media bytes under randomized labels and their neutral prompt. Keep signs of authorship, version order, cost and effort out of blinded material. Remove identifying metadata from review copies before freezing. Preserve originals. Never edit materialized files.
 
 | First required at | Role | Supply | Withhold before first response |
@@ -48,7 +54,7 @@ Each reviewer files once per unchanged cycle. Two visual findings carry to perfo
 | release | [technical-qa](agents/technical-qa.md) | Bundle inventory, read-only logs, host replay and captures | Unrelated accounts, credentials and private tracking settings |
 | release after six reviews | [release-auditor](agents/release-auditor.md) | Collected reports, binding metadata, stop state and applicable proofs | Private keys and irrelevant personal data |
 
-For first reads, send the coded view digest and stage. Never send the raw bundle or baseline hash to a blind reader. Reviewers return findings to the coordinator. They must not write the gate decision themselves. Preserve the controller's binding fields. Fill verdict, locator, observation, preserved, regression and recommendation using the role contract. Use `pass`, `fail` or `unknown` as the verdict. For a coded pass, cite the exact issued filename as a separate token. A pass requires `regression` to be exactly `none` and a reasoned, location-specific observation. The playback roles must also declare playback_mode and the release auditor must declare incumbent_delta per [CONTROL.md](CONTROL.md). One release officer signs the complete final packet. It cannot establish that the review was perceptive or genuinely independent.
+For first reads, send the coded view digest and stage. Never send the raw bundle or baseline hash to a blind reader. Reviewers return findings to the coordinator. They must not write the gate decision themselves. Preserve the controller's binding fields. Fill verdict, locator, observation, preserved, regression and recommendation using the role contract. Use `pass`, `fail` or `unknown` as the verdict. For a coded pass, cite every issued filename as a separate token and locate the observation in each. A pass requires `regression` to be exactly `none` and a reasoned, location-specific observation. The playback roles must also declare playback_mode and the release auditor must declare incumbent_delta per [CONTROL.md](CONTROL.md). One release officer signs the complete final packet. It cannot establish that the review was perceptive or genuinely independent.
 
 ## Operating boundaries
 

@@ -23,6 +23,10 @@ Where the mass looks solid, inspect tapered ends, unequal groups, underpaint and
 
 ## Tune one link at a time
 
+Inventory the independent controls, simulation groups, output assignments and visible contours separately. One group can write several controls. Check where each output goes and whether a motion already drives it. Never infer these quantities from a dark mesh screenshot or use another model's count as a quality threshold.
+
+Test two neighboring branches in both opposing manual extremes. Inspect the last shared patch of opaque ink and the first transparent gap. Under a dense lock, check the sign of each triangle's area across the reachable range against its own neutral orientation. A gentle recorded turn can miss a fold reachable by a direct slider. Correct local leverage or the split boundary before reducing the entire response. Then test the exported physics with identical head input and measure visible root travel and tip recovery against a run with secondary motion disabled.
+
 1. Set the input range, neutral and reflection. Distinguish a persistent response to head tilt from a transient displacement after translation. A neutral bias is easier to diagnose before adding pendulums.
 2. Observe the simulation alone. A stationary pendulum points to input, normalization or influence. A working pendulum with no artwork response points to the output ID, selected point, output scale or a flat output keyform.
 3. Give the midsection and tip distinct manual bends. Vary length, response delay, mobility and damping one change at a time. Judge first departure, peak flex and settling cycles. Random time offsets on identical translations still read as one rigid mass.

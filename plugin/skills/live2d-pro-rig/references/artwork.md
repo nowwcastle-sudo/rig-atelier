@@ -14,6 +14,14 @@ Keep the editable painting and prepare a distinct import PSD. Use RGB, 8 bits pe
 
 Inspect hidden paint by removing the front part. Reveal the intended extremes and an intermediate diagonal, then add only enough overscan for the observed path. A transparent margin around an unpainted hole fixes nothing. When painting missing content, match taper, hue and shadow density against the chosen original at target size.
 
+## Register alternate views before cutting
+
+Remove all hair, including its cast shadows, in the actual rig. Check both turns and pitch changes against a contrast field. Follow the scalp through the temple, ear insertion and nape. A visible gap at the ear or a folded temple needs a continuous skin surface before the locks go back on. Check that surface again through the hair during a reversal.
+
+When an oblique drawing reveals useful material, keep the framing and compare landmarks around the intended cut. A matching eye does not establish the placement of the ear. A hairless version can supply a missing contour or hidden paint. Treat invented anatomy as a proposal. Verify it against the silhouette, independent views and the motion of adjacent parts. Keep the existing acting controls alive under any insert.
+
+Inspect extracted layers individually on contrasting backgrounds. The same lock or knot may appear on several layers. Assign its outline to one owner throughout the turn. Test the handoff halfway, where fading two different silhouettes can leave a translucent double. Subdivide along visible partings, weld shared roots and delay independent bending until the tips actually diverge. Drive adjacent locks in opposite directions before testing the physical response. Check every alpha edge after packing.
+
 ## Prove the import
 
 - Reassemble the neutral with all automatic inputs off. Alternate original and reconstruction under identical scale and color settings. Use a high-contrast background as well as dark and light ones to distinguish fringe contamination, uncovered pixels and clipped paint.

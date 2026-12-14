@@ -14,8 +14,8 @@ Load only the relevant rows. A narrow repair can start at its symptom. Use the p
 | Trigger | Read | Decision to make |
 |---|---|---|
 | New character, restart, expensive reroute or conflicting preferences | [Direction](references/direction.md) | Which visual qualities must survive, and which single change could help? |
-| Separation, missing paint, holes, clipping, attachment or mesh defects | [Artwork](references/artwork.md) | Can the separated neutral alternate with the original without a visible jump? |
-| Flat or widened head, lost identity at obliques, 3D guide | [Volume](references/volume.md) | Which plane or occlusion changes, and does the correction survive a withheld angle? |
+| Separation, alternate-angle artwork, missing paint, holes, clipping or mesh defects | [Artwork](references/artwork.md) → [Register alternate views](references/artwork.md#register-alternate-views-before-cutting) | Can neutral alternate with the original, and does the head hold together through the turn with all hair hidden and restored? |
+| Flat or widened head, diagonal judder, lost identity at obliques, 3D guide | [Volume](references/volume.md) → [Build and test XY](references/volume.md#turn-a-drawing-into-a-testable-rig) | Which plane or occlusion changes, and does the correction survive a withheld angle? |
 | Front and back separate in motion, solid hair, sliding light | [Turn](references/volume.md#follow-one-surface-through-the-turn) → [Dynamics](references/dynamics.md#trace-visible-motion-to-its-driver) | Can the viewer follow one continuous surface even without light, ear or inertia cues? |
 | Smile disappears during a turn | [Face](references/face.md#recover-a-lost-smile) → [Runtime](references/runtime.md) if readback changes or only the host loses the smile | Separate an override, silhouette loss, drawing occlusion and cheek cancellation. |
 | Smile redirects the gaze | [Face](references/face.md#smile-redirects-the-gaze) | Separate shifted pupil centers from the illusion caused by a lid mask. |

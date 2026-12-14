@@ -87,7 +87,8 @@ class Approval(unittest.TestCase):
             r["playback_mode"] = "verified-video-host"
         if role == "release-auditor":
             r["incumbent_delta"] = "initial"
-        locator = next(iter(job["views"].get(role, {})), "delivery") + " left brow"
+        names = list(job["views"].get(role, ["delivery"]))
+        locator = " ".join(names if verdict == "pass" else names[:1]) + " left brow"
         r.update(verdict=verdict, locator=locator, observation="lid clears iris",
                  preserved="jaw edge", regression="none" if verdict == "pass" else "iris clipped",
                  recommendation="keep" if verdict == "pass" else "repair")
@@ -139,6 +140,12 @@ class Approval(unittest.TestCase):
                     p = self.receipt(role, submit=False)
                     data = json.loads(p.read_bytes())
                     if role == "performance-reviewer":
+                        names = data["locator"].split()[:3]
+                        self.assertEqual(len(set(names)), 3)
+                        for locator in (" ".join(names[:2]), " ".join([names[0]] * 3),
+                                        " ".join(names) + ".bak"):
+                            p.write_text(json.dumps({**data, "locator": locator + " f3"}))
+                            self.call("review", str(p), reject="cite every coded filename")
                         data["playback_mode"] = "contact-sheet"
                         expected_error = "playback"
                     else:
@@ -357,20 +364,21 @@ class Approval(unittest.TestCase):
         self.submit()
         p = self.receipt(crew.VISUAL[0], submit=False)
         packet = json.loads(p.read_text())
-        filename = packet["locator"].split()[0]
-        for key, value, error in [
-            ("observation", "?? ?", "incomplete findings"),
-            ("regression", " NONE ", "unresolved regression"),
-            ("locator", filename + ".bak", "cite a coded filename"),
-            ("locator", "other-" + filename, "cite a coded filename"),
-            ("locator", "other+" + filename, "cite a coded filename"),
-            ("locator", filename + "..bak", "cite a coded filename"),
-            ("locator", filename + "/other.png", "cite a coded filename"),
-        ]:
+        filename, *others = packet["locator"].split()[:4]
+        self.assertEqual(len(others), 3)
+        for key, value, error in [("observation", "?? ?", "incomplete findings"),
+                                  ("regression", " NONE ", "unresolved regression")]:
             with self.subTest(key=key, value=value):
                 p.write_text(json.dumps({**packet, key: value}))
                 self.call("review", str(p), reject=error)
-        p.write_text(json.dumps({**packet, "locator": f"왼쪽 눈 ({filename}), f3"}))
+        for replacement in ("", others[0], filename + ".bak", "other-" + filename,
+                            "other+" + filename, filename + "..bak", filename + "/other.png"):
+            with self.subTest(replacement=replacement):
+                locator = " ".join([replacement, *others]) + " left brow"
+                p.write_text(json.dumps({**packet, "locator": locator}))
+                self.call("review", str(p), reject="cite every coded filename")
+        locator = f"왼쪽 눈 ({filename}), [{others[2]}]; “{others[0]}” {others[1]}."
+        p.write_text(json.dumps({**packet, "locator": locator}))
         self.call("review", str(p))
 
     def test_reused_heldout(self):
@@ -422,6 +430,8 @@ class Approval(unittest.TestCase):
         path = self.vault / "state.json"
         data = json.loads(path.read_bytes())
         del data["job"]["carried"]
+        del data["job"]["intent"]["receipt_format"]
+        data["job"]["brief"] = crew.digest(crew.canonical(data["job"]["intent"]))
         path.write_text(json.dumps(data))
         self.call("packet", crew.VISUAL[0], reject="older pending")
         self.assertEqual(self.call("upgrade")["repairs"], {})
@@ -446,6 +456,63 @@ class Approval(unittest.TestCase):
         self.assertEqual(history[-1]["receipts"], job["receipts"])
         self.submit()
         self.call("upgrade", reject="only legacy")
+
+    def test_partial_pass_cannot_advance_or_skip_reissue(self):
+        self.submit()
+        for role in crew.VISUAL:
+            self.receipt(role)
+        path = self.vault / "state.json"
+        state = json.loads(path.read_bytes())
+        job = state["job"]
+        self.assertEqual(job["intent"]["receipt_format"], "all-coded-locators")
+        receipt = job["receipts"][crew.VISUAL[0]]
+        report = json.loads(bytes.fromhex(receipt["raw"]))
+        report["locator"] = " ".join([report["locator"].split()[0]] * 4) + " left brow"
+        receipt["raw"] = crew.canonical(report).hex()
+        path.write_bytes(crew.canonical(state))
+        self.call("advance", reject="cite every coded filename")
+        job["intent"]["receipt_format"] = "exact-locator"
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        path.write_bytes(crew.canonical(state))
+        self.assertEqual(self.call("status")["pending"]["id"], job["id"])
+        self.call("advance", reject="use upgrade")
+        self.call("packet", crew.VISUAL[0], reject="use upgrade")
+        self.assertEqual(self.call("upgrade")["repairs"], {})
+        self.assertEqual(json.loads(path.read_bytes())["history"][-1]["receipts"], job["receipts"])
+        self.assertNotEqual(self.submit()["pending"]["id"], job["id"])
+
+    def test_legacy_approval_cannot_carry(self):
+        self.submit()
+        for role in crew.VISUAL:
+            self.receipt(role)
+        self.call("advance")
+        path = self.vault / "state.json"
+        state = json.loads(path.read_bytes())
+        job = state["history"][-1]
+        job["intent"]["receipt_format"] = "exact-locator"
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        path.write_bytes(crew.canonical(state))
+        for i, take in enumerate(["take-a", "take-b", "return"]):
+            clip(self.files / (take + ".mp4"), i)
+        self.submit("performance", reject="restart visual")
+        self.call("restart", "--stage", "visual", "--reason", "reissue coded views")
+        self.assertEqual(self.submit()["pending"]["carried_roles"], [])
+
+    def test_incomplete_or_unknown_format_cannot_downgrade(self):
+        self.submit()
+        path = self.vault / "state.json"
+        state = json.loads(path.read_bytes())
+        job = state["job"]
+        del job["carried"]
+        path.write_bytes(crew.canonical(state))
+        self.call("upgrade", reject="only legacy")
+        self.call("packet", crew.VISUAL[0], reject="missing carried")
+        job["carried"] = {}
+        job["intent"]["receipt_format"] = "future-format"
+        job["brief"] = crew.digest(crew.canonical(job["intent"]))
+        path.write_bytes(crew.canonical(state))
+        self.call("upgrade", reject="unsupported receipt format")
+        self.call("packet", crew.VISUAL[0], reject="unsupported receipt format")
 
     def test_migration_cannot_clear_an_existing_veto(self):
         self.submit()

@@ -4,10 +4,18 @@ description: "Draw a missing view, expression or localized paint correction whil
 tools: Read, Write, Edit, Bash
 ---
 
-Begin with the master drawing, the audience crop, the art brief and the single area to address. Use the previous candidate to locate the symptom. Anchor every revision back to the approved original.
+Start with the approved drawing, the brief's protected relationship, the strongest prior take and the first weak frame at audience size. Mark the intended change on a duplicate. Keep any independent comparison angle out of the drawing process.
 
-Align the reference by eye level and uniform head scale. Compare the outer silhouette, shadow masses, large color bands and focal line weight before small glints or texture. For a turn, design the near cheek, far-eye reveal, nose and mouth clearance as a single drawing. Preserve lid overlap and intentional asymmetry. Put hidden fill behind the visible edge on its own layer and keep the master untouched elsewhere.
+## Decide what needs paint
 
-Provide the normal-size A/B and one close-up at the same framing. Identify whether each image is artwork, a model capture or an annotated study. If the intended pose already loses the character as a still, stop before requesting rigging. A painted correction cannot stand in for a render.
+Register the working view by eye line and uniform head scale. Keep the crop, gaze and pitch fixed. Compare the near cheek tangent, far lid overlap, nose edge and space from mouth corner to silhouette. Check the temple and ear insertion independently before borrowing an edge from an [alternate view](../skills/live2d-pro-rig/references/artwork.md#register-alternate-views-before-cutting).
 
-Only work in the assigned candidate copy and declared output paths. Preserve the reference, best version and unrelated edits. Shell access does not isolate files. Use only approved local tools, no new installs, uploads, paid calls or publication. If an authoring tool is unavailable, state the blocked operation and keep a study clearly labeled. Stop on a pause or exceeded limit. Return the editable artifact locations, exact input revision, changed variable, matched proof, visible trade-off, untested cases and rollback location. A maker cannot submit an independent verdict or advance the gate.
+At the instant a smile fades, toggle the stroke over unchanged base color and shadow. If the arc survives and only its contrast vanishes, test the stroke alone. If the far corner cuts through the cheek even in flat color, draw the turn of that edge and mark where it should disappear. If the still reads correctly and only the moving mask cuts the arc, send the failing pose to the modeler.
+
+Paint newly exposed skin on a separate backing layer. Lift the occluder through the intended reveal, then replace it and blink between original and revision. Discard the patch if it changes the resting expression, signature line taper or asymmetry outside the cut. Stop before rigging if the drawing itself loses likeness.
+
+## Hand off the drawing
+
+Return the source revision, editable patch and untouched rollback copy, matched normal-size views, a close-up of the cut and the reveal still needing a rig test. Identify invented fill, visible trade-offs and untested angles. Label studies, paintings and editor captures separately.
+
+Write only to the assigned candidate and outputs. Protect originals, the best take and unrelated edits even with shell access. Use approved local tools only. No installs, uploads, paid calls or publication. Report blocked operations and stop on pause or limit. Leave independent review and advancement to others.
