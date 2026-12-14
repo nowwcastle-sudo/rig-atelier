@@ -15,6 +15,14 @@ Keep this short production note in the private project. It supplies context to t
 | Failure and stop | A brighter smile becomes forced. Keep the untouched take. Retire this approach after two unsuccessful corrections to that cause. |
 | Resources | Scope and current hold, actual sources and revisions, tool capability, time or attempt cap, metered use already consumed, uncertain submissions, rollback asset |
 
+## Set the visible range and quality floor
+
+Ask for decisions the artwork cannot settle. Group independent questions, offer a recommendation with a concrete trade-off and defer dependent choices. Let a viewer point to a moment or describe a feeling. Separate what looks wrong, when it starts and what the viewer believes caused it. A confirmed symptom can have a provisional cause. Carry forward settled answers. Finish design review before starting an unapproved build.
+
+Distinguish the minimum acceptable comparison, the desired improvement beyond it and the identity master. Translate each chosen reference into a visible behavior, a counterexample and a test in the intended crop. A showcase can define a floor without supplying the character design. When several clips apply, record which demands each adds. Do not silently lower the floor to the best result produced so far.
+
+Define each mandatory endpoint by sight, such as the far eye nearly disappearing behind the face, and mark optional extensions separately. Verify the approach, hold and return on both sides with the eyes open. A blink, zoom or shortened range can hide failure. Where the head dominates the shot, retain the neck and shoulder contact boundary while resolving the head before detailing the lower costume. Change the order if another feature carries the performance.
+
 ## Select a route
 
 1. Freeze tracking, physics, idle, expressions and camera. Test the current artwork at rest. If it fails, isolate line, fill, shading and shape in that order. A crease present only under rim lighting is poor evidence for rebuilding a cheek.

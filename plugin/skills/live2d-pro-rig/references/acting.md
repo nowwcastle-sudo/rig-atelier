@@ -29,6 +29,12 @@ Pair emotions likely to collapse into each other. Compare suspicion and concentr
 
 For body acting, shift weight through the shoulder line and base of the neck. Test a lean toward the listener, a slight retreat and a held sideways glance. A deliberate hand gesture can change the reading of the same smile. First prove its wrist and cheek contact through an interruption. Avoid choreographing every breath with the same head tilt.
 
+## Separate intent from ornament
+
+Compare holding eye contact through a head turn with noticing something first and letting the gaze lead the head. Repeat at the deep turn and reverse before settling. Try a tired close, an ordinary blink, a smile closing from below and an asymmetric wink. While the eyes stay shut, change cheek and lid curvature before reopening. Preserve a readable lip corner or vowel through the blink. Check pupil, wet line, glints, tear pooling and small gaze offsets independently where the art calls for them. Disable automatic accents for the first read.
+
+Prove quiet, unpleasant and playful intentions with the same face before enabling blush, tears, dark overlays, comic symbols or shape swaps. Reapply an accent mid-expression and release it during a new gaze target. No residual sticker, lost lid, blocked iris or forced smile should survive. Judge a distressed pose by character specificity and expressiveness. Reserve alternate body proportions for an explicit design request.
+
 ## Interrupt the performance
 
 On a silent design use the nonverbal substitution above during the hold and release. For a speaking character, test muted, speaking and interrupted versions. Enter a greeting midway through the line, cancel speech on an open vowel, redirect attention and release a wink during the new input. Confirm that live targets recover without erasing the residual mood. For the final comparison preserve continuous ordinary conversation and quiet waiting alongside selected highlights. A staged loop cannot establish readiness for unscripted input.

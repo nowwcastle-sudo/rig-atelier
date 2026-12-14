@@ -13,6 +13,14 @@ Disable physics and baked secondary motion. Hold the shoulders still and turn th
 | Hand and cuff | Whole arm establishes pose. Wrist rotates inside the sleeve. Fingers adapt to contact. | Duplicate hands for a single frame, cuff lining exposed, stretched forearm during a shrug. |
 | Hand and prop | Preserve grip and local contact. Decide what obeys gravity independently of the hand. | Cup rim versus liquid surface, thumb in front of the book and fingers behind, motion hidden by the presentation crop. |
 
+## Trace visible motion to its driver
+
+At the final crop pick an attached root, a bending middle, a free end and a shoulder-contact lock. Trace each visible mesh through its parents, local keys, masks and actual output writers. Check whether a named deformer even reaches a visible child. Sweep one output at a time. Compare left and right independently. A moving control may spend its range below the crop. Dense meshes sharing one broad bend can still move like a sheet.
+
+Compare a quiet glance with a fast reversal and a held stop. Track the root relative to the skull, the cheek overlap, a gap between locks and the outer mass relative to the shoulder. Inspect after the face settles and again on interruption. Shared roots should hold. Loose tips can continue or change direction while a trapped lock barely moves. Preserve quiet strands. Allow amplitude to vary with impulse, character and contact. Avoid borrowing another hairstyle's excursion.
+
+Where the mass looks solid, inspect tapered ends, unequal groups, underpaint and changing gaps with the highlights off. Separate a rigid contour from synchronized controls by driving one lock manually. Add bending freedom where a contour needs it, independent timing where a response needs it, and vertices where the intended curve visibly facets. A high correlation between two channels is a lead. Verify that the two visible shapes actually move together before changing the rig.
+
 ## Tune one link at a time
 
 1. Set the input range, neutral and reflection. Distinguish a persistent response to head tilt from a transient displacement after translation. A neutral bias is easier to diagnose before adding pendulums.

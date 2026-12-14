@@ -11,12 +11,14 @@ Give a fresh reviewer the images or motion before the maker's rationale. Capture
 | Question | Evidence that supports acceptance | Veto or reason to hold |
 |---|---|---|
 | Is the character still appealing? | A quiet, uncaptioned hold is expressive at viewing size and retains the approved defining traits. | Sharper individual parts leave a vacant stare or a smile that feels pasted on. |
-| Does the identity travel? | Both sides, intermediate diagonal and a held-out view preserve the same person and plausible plane changes. | A wider jaw, sliver iris, missing ear or hair break appears in a usable view. |
+| Does the identity travel? | Both sides, intermediate diagonal and a held-out view preserve the same person and plausible plane changes. | Unmotivated widening, a crushed iris, a popping ear or a hair break appears. Intentional occlusion at a deep angle is valid when entry and return are continuous. |
 | Does the acting read? | Different intentions remain intelligible on the same line without effect stickers, and the next input can arrive mid-beat. | Only labels or tears distinguish the takes, or an interruption forces a blank reset. |
 | Does the movement hold together? | Real-time playback, adjacent frames around the weakest moment and recovery all support the reading. | A missing transition, visibly doubled lid, floating strap or unintended input reversal occurs even once on a required route. |
 | Does it work in the intended host? | Clean reopen, export, matched replay, idle and loss of input recover correctly. | An apparently good editor preview conceals missing textures, frozen controls or a runtime-only seam. |
 
 A prototype may answer only a subset. Record the outstanding questions. A technical pass cannot cancel a visual veto. Keep the incumbent on ties. If the incumbent also has a blocker, preserve it while withholding release. Declare a candidate superior only when it improves a named goal without losing protected qualities.
+
+After the blind read, compare each required behavior with the designated external floor and the strongest internal take. Record below, meets, exceeds or unverified for each, with a location and a visible reason. Separate editorial cuts, music, costumes and effects from continuous rig behavior. A local improvement can still miss the floor. Hold adoption for any missing required view, material shortfall or unresolved veto. Never average these away. Record separately whether the intended improvement beyond the floor has been demonstrated.
 
 ## Make a finding actionable
 

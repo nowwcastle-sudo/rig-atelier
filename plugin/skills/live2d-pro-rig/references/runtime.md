@@ -2,6 +2,8 @@
 
 ## Assign control ownership
 
+For rigs supporting direct and automatic behavior, repeat one gesture with automatic responses off, attenuated and fully active. Verify direct targeting, a partial override and a clean release during a head reversal. Check that idle, gaze, blink and hair respond once, preserve deliberate asymmetry and can be muted without freezing the user's controls. Keep external adapters outside the rig unless commissioned. Mark host behavior unverified when only the editor or a synthetic trace was tested.
+
 For each visible action trace the target ID through input mapping, curves, expression blend mode, automatic groups, physics and final value. Record its rest value, range, current owner, temporary owner and release condition. The same control may participate in multiple effects. An overlap needs a behavioral test.
 
 | Symptom | Discriminating sequence | First repair |

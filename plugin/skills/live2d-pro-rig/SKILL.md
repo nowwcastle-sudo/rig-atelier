@@ -1,6 +1,6 @@
 ---
 name: live2d-pro-rig
-description: "Build a new Live2D Cubism VTuber rig, repair .cmo3 models or review a .model3.json delivery. Use for PSD separation, off-angle likeness, eye pops, lost smiles at oblique angles, drifting lips, hair and clothing physics, expressive acting, editor API pose checks or runtime export regressions. Live2D 원화 분리·리깅·표정 연기·시선·물리·독립 검수."
+description: "Direct, build, repair or review a Live2D Cubism VTuber rig. Use for reference breakdowns, recovering art direction, PSD separation, deep turns, hollow heads, hair dynamics, light and occlusion, eye pops, expression and gaze, editor API checks or runtime export regressions. Live2D 제작 기준·레퍼런스 분석·리깅·표정 연기·시선·물리·독립 검수."
 ---
 
 # Direct a character through a shot
@@ -9,13 +9,14 @@ Before changing anything, identify the requested mode (advice, diagnosis, produc
 
 ## Enter where the problem first appears
 
-Load only the relevant rows. A narrow repair can start at its symptom. Skip notebook, guide, editor connection and export work unless the decision needs them.
+Load only the relevant rows. A narrow repair can start at its symptom. Use the project record at entry and after context loss. If the project has authorized ongoing capture, the coordinator follows [continuity](references/evidence.md#preserve-decisions-across-sessions) when a consequential fact, decision, reference or failure changes. Do this during the work, without waiting for a reminder. Offline projects keep the same evidence locally.
 
 | Trigger | Read | Decision to make |
 |---|---|---|
 | New character, restart, expensive reroute or conflicting preferences | [Direction](references/direction.md) | Which visual qualities must survive, and which single change could help? |
 | Separation, missing paint, holes, clipping, attachment or mesh defects | [Artwork](references/artwork.md) | Can the separated neutral alternate with the original without a visible jump? |
 | Flat or widened head, lost identity at obliques, 3D guide | [Volume](references/volume.md) | Which plane or occlusion changes, and does the correction survive a withheld angle? |
+| Front and back separate in motion, solid hair, sliding light | [Turn](references/volume.md#follow-one-surface-through-the-turn) → [Dynamics](references/dynamics.md#trace-visible-motion-to-its-driver) | Can the viewer follow one continuous surface even without light, ear or inertia cues? |
 | Smile disappears during a turn | [Face](references/face.md#recover-a-lost-smile) → [Runtime](references/runtime.md) if readback changes or only the host loses the smile | Separate an override, silhouette loss, drawing occlusion and cheek cancellation. |
 | Smile redirects the gaze | [Face](references/face.md#smile-redirects-the-gaze) | Separate shifted pupil centers from the illusion caused by a lid mask. |
 | Sliding features, eyelid jump, gaze, lip sync, double teeth | [Face](references/face.md) | Separate head transport, local perspective and acting freedom. |
@@ -24,7 +25,7 @@ Load only the relevant rows. A narrow repair can start at its symptom. Skip note
 | Editor pose readback, trace, frame glitch or skin-relative slip | [Paired tests](references/paired-tests.md) | Did the jump begin in the input, shape, interpolation or playback? |
 | Motion conflicts, export loss, VTube Studio or host differences | [Runtime](references/runtime.md) | Which writer owns the axis before, during and after an override? |
 | Candidate comparison, revision request or release | [Review](references/review.md) | What changed, at which view, and did a protected quality regress? |
-| Source conflict, technique research or optional NotebookLM use | [Evidence](references/evidence.md) | Which observed mechanism changes the next test? |
+| Showcase comparison, conflicting claims, session handoff or NotebookLM | [Evidence](references/evidence.md) | What did we observe, what remains conjecture and which decision changed? |
 
 ## Keep direction separate from acceptance
 

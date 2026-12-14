@@ -17,6 +17,20 @@ Use an existing untextured or painted guide when it answers a specific depth que
 | Hair reads as sculpted clay | Check the unlit masses, ear gaps and taper without highlights. | Compress strands into the gathering point before flaring. Vary dominant masses, then supporting locks and flyaways. A specular band cannot replace missing negative space. |
 | Side tie drifts across the head | Track its attachment relative to the skull through yaw and pitch. | Preserve the actual tie point and let projection change its apparent position. Derive the back shape from tension and flow when the drawing leaves it unknown. |
 
+## Follow one surface through the turn
+
+Distinguish a transparent hole, a flat drawing and a split that appears only in motion. Use contrasting backgrounds for the first. Freeze at the reported midpoint for the second. For the third keep gaze, shoulder line and camera still, disable secondary motion and sweep through neutral both ways. Hide ear details, decorative shine and accessories in turn. If direction vanishes with one cue, inspect the side plane that cue was carrying.
+
+Trace the parting over the temple, above the ear, around the occiput and into the gathering point or nape. At each view mark the nearer edge, the paint newly exposed under it and which lock hides it on return. Compare the projected attachment in scalp, ear and rear-hair parent spaces. A seam can look hollow while fully opaque. Repair shared attachment and draw the missing transition before adding more occluders. Preserve intentional gaps between free tips. Let the skull silhouette change independently of cheek width.
+
+For a guide-assisted change, record a specific projected observation, the resulting change in the drawing or keyform and its visible effect against the unmodified take. Check the opposite side and an intermediate angle. Preserve the strongest exterior if only an internal surface needs repair. A successful projection can still make a poor drawing.
+
+Hold yaw constant and vary pitch, then reverse the test. Compare jaw silhouette alone, a cast shadow on the neck, and the visible underside when the chin lifts. A second chin line, sliding bright wedge or invented fullness is grounds to simplify. At deep yaw check the far lid, nose contour, lip corners and chin as one turned face. Keep their ability to blink and act.
+
+## Separate painted form from reflected light
+
+Compare the same turn with base paint, lock-bound color shapes and the proposed moving accent. Keep the base values and hue relationships of the selected art. Inspect the parting, front band, side planes, occluded roots and cast shadow separately. Clip accents to their owning surfaces. Adjust width, break-up, value and visibility as curvature changes. Watch for double lighting over painted shine, bright mask rims, plastic flashes and a single strip sliding across unrelated locks. Retain the simpler treatment if direction and appeal are equally clear. A shifting color centroid alone cannot establish changing illumination.
+
 ## Turn a drawing into a testable rig
 
 Block center, left, right, up, down and the four diagonals for the intended range. Treat automatic corner forms as drafts. Inspect the inward and outward approaches to each corner. Draw an extra correction where shape changes direction or visibility changes owner. For a curved trajectory compare extended interpolation on one axis against an explicit intermediate key. An overshoot that reverses the eye or shortens the jaw disqualifies the correction.
