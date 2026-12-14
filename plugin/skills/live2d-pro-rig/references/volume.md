@@ -11,11 +11,19 @@ Use an existing untextured or painted guide when it answers a specific depth que
 | Break | Test | Local repair |
 |---|---|---|
 | Face widens while landmarks stay attached | Hide hair, then restore side locks. Compare cheek exposure, chin length and negative space with fixed gaze. | Separate a widening cranium from the extra skin revealed by a departing lock. Repair the silhouette or occlusion that actually changed. |
-| Paper-flat brow or blade-like nose | Compare flat silhouette, untextured volume if available and final shading. | Stagger forehead, orbital recess, cheek arc, muzzle and jaw-to-neck transition in depth. Hand the bridge line to the outer contour as it becomes visible. |
+| Double nose or point on the cheek | [Separate marks and silhouette](#follow-the-nose-into-the-silhouette) through the transition. | Repair the first layer that introduces the extra point. |
 | Far eye turns into a slit | Hold aperture and gaze, inspect canthi and the last visible fragment on both sides of occlusion. | Mask the far corner as the nose passes. Preserve the iris curvature and expression without forcing constant visible area. |
 | Smile cuts through the side silhouette | Turn off lip line, shadow and outline separately. | Shorten or hide the far corner before contour collision. Keep the speaking aperture and philtrum on the near plane. |
 | Hair reads as sculpted clay | Check the unlit masses, ear gaps and taper. | Trace [shape and timing separately](dynamics.md#trace-visible-motion-to-its-driver). For tied hair show compression into the tie before the lengths flare. |
 | Side tie drifts across the head | Track its attachment relative to the skull through yaw and pitch. | Preserve the actual tie point and let projection change its apparent position. Derive the back shape from tension and flow when the drawing leaves it unknown. |
+
+## Follow the nose into the silhouette
+
+Hold gaze, pitch and mouth fixed. Bracket the first contact of the tip with the outer face and its release on return. Compare the full drawing, the clean face with nose marks and bridge shading hidden, and the silhouette alone. Preserve the eye masks when suppressing shading.
+
+- A point that survives on the bare cheek belongs to the skin boundary or its deformation. On a copy smooth only that local arc while keeping the jaw and lip keys fixed. If the point goes away but an interior mark remains, correct the two causes independently.
+- If the clean boundary is sound, follow the interior highlight, nostril, bridge and far cheek tint one at a time. Keep cheek paint off the projecting tip. Choose the transfer interval from the visible overlap. A front mark and a second profile tip must never describe two noses.
+- If the far lid is cut vertically, compare the bridge mask with the overlying fringe independently. Keep the visible lash tangent and pupil direction through a half blink. Recheck the neighboring lip corner, chin and opposite turn. A stylized nose may stay internal for the entire requested range.
 
 ## Follow one surface through the turn
 
@@ -42,4 +50,6 @@ Separate fitting the grid from animating the drawing. When the editor offers a p
 
 Block center, left, right, up, down and the four diagonals for the intended range. Treat automatic corner forms as drafts. Inspect the inward and outward approaches to each corner. Draw an extra correction where shape changes direction or visibility changes owner. For a curved trajectory compare extended interpolation on one axis against an explicit intermediate key. An overshoot that reverses the eye or shortens the jaw disqualifies the correction.
 
-Keep one oblique or elevation outside fitting. Test it first at normal viewing size and again in close-up. Blink there and test speech or a silent response to a redirected gaze, including the reverse turn. A profile drawing can inform depth even when the delivered motion stops earlier. If true profile is required, stage its entry, moving holds and return. A separate still cannot certify this transition.
+Reserve a view before fitting and keep it outside the build inputs. Freeze the working camera, pose mapping and candidate before revealing it. A common canvas size and a nominal angle do not establish matched pitch, roll, gaze, expression or crop. When those differ, use only the relationships the guide can support and leave the unmatched comparison open. A view used to tune a repair becomes a regression case. Obtain another independent view for adoption.
+
+Inspect the reserved pose at normal size and in close-up. Test a blink and speech or a silent gaze redirect through the reverse turn. A profile drawing can inform depth even when the requested movement stops earlier. For a full profile also test entry, moving holds and return.

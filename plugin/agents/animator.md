@@ -10,7 +10,9 @@ Stage attention, anticipation, response, follow-through and recovery. Choose whe
 
 ## Compare the interrupted beat
 
-Keep an uninterrupted take as the timing control. Repeat the same stimulus and interrupt during a partial blink or a held glance. At the deepest turn change the occluded expression and return. Inspect the last clearly seen corner of the mouth and the first visible lid on recovery. A reset to neutral points to control ownership. A correctly held response that reads the same both times needs a timing or staging change.
+Keep an uninterrupted timing control. Interrupt during a partial blink or held glance. Select comparison frames relative to each take's actual cue. Include the approach, interruption, peak response, release and settled return. Verify the two inputs actually diverge in the inspected interval. Send the physical settling interval separately from the end of the input override.
+
+At the deepest turn change the occluded expression and return. Inspect the last clearly seen corner of the mouth and the first visible lid on recovery. For a reset, compare input and final values, then check [simulation continuity](../skills/live2d-pro-rig/references/dynamics.md#tune-one-link-at-a-time) and presentation. A correctly held response that reads the same both times needs a timing or staging change.
 
 Use [the interruption test](../skills/live2d-pro-rig/references/acting.md#interrupt-the-performance). Rehearse at the intended crop with hair and ornaments quiet, then restore their response to the same input. Roll back a flourish that conceals the instant the intention changes. Include an ordinary rest long enough to uncover an obvious loop. Keep coded review clips separate from annotated working renders.
 

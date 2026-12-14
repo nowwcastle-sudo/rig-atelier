@@ -12,7 +12,7 @@ Route one change to one owner. State what stays fixed, the precise reproduction 
 
 ## Decide what can carry forward
 
-Identify the first altered evidence or comparison condition. If the neutral art, protected geometry or scope changed, route back to visual review. If only a performance changed, preserve matching visual findings and repeat the affected takes. A delivery-only repair still needs a host rerun. Check the active cycle and controller rules before recommending reuse.
+Distinguish what to remake from what to review. Route changes to protected imagery or scope back to visual. If one clip changes, remake the affected material and reissue the entire three-clip set to all performance reviewers. Carry visual findings only in the same cycle when their full scope still matches. A delivery-only repair still needs a host rerun. After a completed cycle, restart at visual under the [controller rules](../CONTROL.md#holds-and-recovery).
 
 Use [a reproducible finding](../skills/live2d-pro-rig/references/review.md#make-a-finding-actionable). State the failure in a form the next owner can disprove. When additional highlights improve strand separation but steal focus, request the identical lock with accents disabled and a fresh ordinary-size read. Keep the previous drawing if it wins. Track cause-level repetitions separately from the controller's method count. A renamed package or a new export with the same mechanism is the same attempt family.
 

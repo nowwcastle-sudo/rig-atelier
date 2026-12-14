@@ -16,7 +16,9 @@ For each visible action trace the target ID through input mapping, curves, expre
 
 ## Inspect a clean export
 
-Reopen a saved edit copy and export into an empty staging directory. Keep the strongest runtime and the user's launch profile untouched. Inspect the actual model descriptor and all referenced textures, binary model, display information, physics, expressions, motions, sounds and referenced auxiliary assets. Confirm the target player supports the chosen export settings.
+Identify the contracted output. A runtime built directly from code can support a playback study. It cannot establish native project editability. For an editable delivery, reopen the saved copy in the intended editor, inspect a real binding and exercise it with a temporary input. Restore the input on the verified copy. Keep the strongest runtime and the user's launch profile untouched.
+
+Export into an empty staging directory. Record the source revision, export action, settings, output inventory and hashes of the bytes staged. Identical exports can have identical hashes. Preserve a separate record when combining motions or expressions from another revision. Reopen the staged descriptor away from the work tree. Resolve every referenced texture, binary, display file, simulation, expression, motion, sound and auxiliary asset there. Check the revision the host actually loaded.
 
 With Python 3.10+ from this skill directory, use `python -B scripts/audit_model.py staged/avatar.model3.json --before protected/avatar.model3.json` for a matched folder audit. Omit `--before` for a new model. Include `--no-vts` only when the same-stem VTube Studio profile is outside scope. Some diagnostics are Korean. Use trusted local folders, including any adjacent profile, with package-relative references.
 

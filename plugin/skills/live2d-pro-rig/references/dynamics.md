@@ -19,7 +19,10 @@ At the final crop pick an attached root, a bending middle, a free end and a shou
 
 Compare a quiet glance with a fast reversal and a held stop. Track the root relative to the skull, the cheek overlap, a gap between locks and the outer mass relative to the shoulder. Inspect after the face settles and again on interruption. Shared roots should hold. Loose tips can continue or change direction while a trapped lock barely moves. Preserve quiet strands. Allow amplitude to vary with impulse, character and contact. Avoid borrowing another hairstyle's excursion.
 
-Where the mass looks solid, inspect tapered ends, unequal groups, underpaint and changing gaps with the highlights off. Separate a rigid contour from synchronized controls by driving one lock manually. Add bending freedom where a contour needs it, independent timing where a response needs it, and vertices where the intended curve visibly facets. A high correlation between two channels is a lead. Verify that the two visible shapes actually move together before changing the rig.
+Where hair looks solid, turn off highlights. Compare the original, the same frame without the detail pass and a diagnostic without the root cover. Follow one lock down its curved length from the tie through the first bend to the tip. Inspect a narrow strip across the tie and preserve real openings. Check where the background, the underpaint and the strand meet.
+
+- If removing detail barely changes the visible ink, inspect the drawn order, clipped region and accumulated opacity. A line confined inside a solid mask cannot break the silhouette. Try one tapered lock spanning the join with a shared root and an independently visible end. Check shoulder contact with the torso turning against the head.
+- If the strand is visible but moves as a slab, hold the root, bend the tip directly and check for a hard hinge or stretching just below the tie. Distinguish missing shape keys from synchronized drivers before adding physics. A constrained lock can travel with the body where a free end slips past it.
 
 ## Tune one link at a time
 
@@ -32,6 +35,6 @@ Test two neighboring branches in both opposing manual extremes. Inspect the last
 3. Give the midsection and tip distinct manual bends. Vary length, response delay, mobility and damping one change at a time. Judge first departure, peak flex and settling cycles. Random time offsets on identical translations still read as one rigid mass.
 4. Test a gentle nod, sudden stop, direction reversal and a long hold. If the output sits at its limit, reduce drive or remap the bend. A peak touching an endpoint briefly can be intentional. If the end folds at mid-travel, inspect duplicated rotation, glue weights and the arc of interpolation.
 5. For chained groups inspect producer and consumer order. A consumer reading a value from a later group can lag. Two groups sharing an output can overwrite or compound motion. Isolate each, combine and reverse activation. Shared inputs alone are normal.
-6. Compare the same control trace with the intended physics calculation rate and actual presentation rates. Distinguish physics steps, render frames and input samples. Recheck atlas and runtime settings if a correction survives in the editor alone.
+6. Compare the same trace at the intended calculation and presentation rates. Measure time spent at a limit while the input keeps changing. Keep simulation state through the loop boundary and compare the last frame with the next evaluated frame. Run a reset as a separate diagnostic. Identical endpoint inputs can conceal a jump in the hair or bow.
 
 For a suspected contact failure sweep slow enough to hold the last good and first bad poses. Test contrast backgrounds. A drawn shadow separating from a strap and an uncovered gap can look alike. Hide the shadow, then the foreground. Retain both the failing view and a previously passing opposite turn for regression.

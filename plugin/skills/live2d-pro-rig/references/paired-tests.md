@@ -13,6 +13,19 @@ Use the manual procedures with any editor. The optional commands below assume Py
 
 Keep a positive control such as a known blink or a deliberate glance. Compare a passing turn and its mirror. If input is smooth but the displayed edge jumps, isolate competing writers, draw order, clipping and interpolation before filtering the input. If the trace itself jumps, inspect timestamps, resets and mapping before changing the artwork.
 
+## Isolate a visible edge
+
+Choose one marked patch at the first break and a nearby clean patch. Save the actual frame number, elapsed time, viewport, background, input and evaluated values including physics. Capture after the draw finishes. A scheduled callback alone cannot identify the image that reached the screen.
+
+1. Compare the decoded clip, the original rendered frame if available and a fresh single draw with those final values. Clear the target and masks first. Disable additional motion and physics on the replay of final values. If the pose cannot be reproduced, record that gap. A clean redraw alone cannot isolate encoding from a different simulation history.
+2. On that same pose render the full stack, then hide the suspected outgoing layer alone, restore it and hide the incoming layer alone. Test a cast shadow or old patch separately. Preserve any shared mask source. If a visibility toggle also changes its consumers, isolate draw contribution while retaining the mask pass or report the ambiguity.
+3. If one toggle removes the duplicate, trace that layer's visible ink, parent and order. If either layer can produce the same line alone, inspect baked duplicates. If the fault appears only together, inspect relative motion, clipping and compositing. If only the recorded sequence shows it, inspect accumulation, timing and encoding before repainting.
+4. Compare both sides of the transition in both directions at the intended display size. Include the first frame where one edge becomes two and the first clean return. Preserve an intentional opening or translucent accent as a control.
+
+For ordinary source-over, two aligned opaque strokes each faded to one half cover only three quarters of a transparent pixel. Offset strokes can leave two contours even when their opacities sum to one. Follow the actual edge through the transfer. Move a solid contour behind a real occluder or join the shapes before fading a coincident interior. Preserve intentional translucency and antialiasing.
+
+Report the mesh ID, affected region, frame interval, decisive toggle, unaffected neighbor and remaining alternative. An alpha curve or a moving vertex alone cannot prove a visible defect.
+
 ## Sweep one direction
 
 Save this as sweep.json. Each sample contains increasing driver progress, feature x and y, skin x and y. For a reverse trip define increasing progress from the opposite end, reverse the expected forward vector and give it a different ID. Split curved paths where the expected direction changes. Use one coordinate convention throughout.
@@ -50,6 +63,6 @@ This tool observes a running editor and can temporarily drive parameters. It can
 1. For inventory only, omit both drive flags. Run `python -B scripts/cubism_pose.py copy.cmo3`, adding `--port` if needed. Save successful stdout as a new UTF-8 inventory.json. Both `--poses` and `--standard` change live inputs. The latter generates and applies a standard plan immediately. Use it only for a preauthorized sweep whose current IDs, ranges and defaults you already checked.
 2. Preview offline with `python -B scripts/plan_poses.py inventory.json --out poses.json` using a new output path. For custom IDs add `--map roles.json`, for example `{"left":"LeftAperture","look":null}`. Roles are yaw, pitch, roll, body, look, left, right, open and form. Null disables a role. Unmapped axes without defaults or travel are skipped. Check skipped roles and verify polarity visually. Turn combinations sample mouth toward maximum and lids toward minimum. A default pinned at that endpoint samples the other direction. Numeric travel alone cannot identify a blink or vowel. Use explicit poses for unusual mappings or a narrow issue, such as `[{"ParamAngleX":0},{"ParamAngleX":8}]` if both values are in range.
 3. Only for an authorized temporary drive, run `python -B scripts/cubism_pose.py copy.cmo3 --poses poses.json --hold-ms 300`. Each pose starts from the same initial values for affected IDs. Collect separate image evidence. The query result alone cannot show deformation.
-4. Require matching readback and confirmed restoration. On a lost reply, wrong document or unconfirmed restoration, inspect the editor and reopen the disposable copy without saving if necessary. Never replay an uncertain write against another open document.
+4. Require matching readback and confirmed restoration. On a lost reply or a document switch stop writes. Compare the live document identity, state and pending job against the saved baseline. Restore only on the verified target with a known state. Keep recovery evidence and report unresolved changes if verification fails. Do not replay an uncertain write or discard unsaved work to clear the warning.
 
 Without the API, record the palette baseline, set each pose manually, observe the same edges, restore every control and compare the starting pose. Missing player access leaves player behavior unverified.

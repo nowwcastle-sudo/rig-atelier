@@ -14,7 +14,7 @@ Disable physics and baked secondary motion. Sweep head and torso separately, the
 - A split only under opposing bends points to root weights, shared edges or excessive local range. Compare each suspect triangle's signed area against its own neutral orientation across the bend. Reduce leverage only where the ink folds. Keep the root joined and let the branches separate where the drawing forks. If both tips still move as a sheet, inspect shared parents and output shapes.
 - If manual shapes hold but playback tears, isolate the simulation, competing motion curves and group order before changing artwork.
 
-Keep a bow center attached to the collar while loops and tails flex. Compare a shoulder-bound strand with a free one after the head stops.
+Keep a bow center attached to the collar while loops and tails flex. Compare a shoulder-bound strand with a free one after the head stops. For a solid mass, [check the visible contribution](../skills/live2d-pro-rig/references/dynamics.md#trace-visible-motion-to-its-driver) of the top cover and detail pass before tuning a pendulum.
 
 ## Replay the same impulse
 

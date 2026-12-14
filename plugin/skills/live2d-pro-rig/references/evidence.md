@@ -14,6 +14,12 @@ Use local procedures when they answer the question. Retrieve evidence for a disp
 
 Begin with a falsifiable question. For example, does a blink lose its far lid because of an opacity swap or crossing masks? Find an example at the suspected angle, inspect the frames before and after it, check the creator's explanation and follow a relevant contrary reply. Preserve the source, revision or timestamp, observation, interpretation, uncertainty and smallest local comparison. Promote a technique only after checking the intended shot and a neighboring behavior.
 
+## Evaluate an external workflow
+
+Read the operative file and its relevant example. Trace the input, assumed renderer, observed failure and actual output. Collapse forks of the same method. Keep source revision, licensing scope and local counterexample with the research record. A browser deformation demo can suggest a diagnostic but cannot establish a native editor capability.
+
+Test a proposed check against a known defect and a legitimate variation. If it cannot distinguish them, keep it as a hypothesis. Replace the conflicting step where it lives. Route roles to that procedure and remove outdated shortcuts. Leave machine paths, adapter expiry dates, example tolerances and vendor-specific defaults outside the portable procedure.
+
 ## Read a showcase without guessing the rig
 
 Check title, creator description and pinned corrections before adopting any count or label from speech. A channel reply can clarify a technique. Verify authorship, preserve its direct locator and distinguish an editor action from the aesthetic outcome. A linked full stream and an excerpt from it are one source. Mark a membership boundary or inaccessible branch explicitly. For a silent time-lapse, index the observed screen changes by interval. Keep statements about unseen actions or exact elapsed work out of the procedure.

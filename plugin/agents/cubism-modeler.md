@@ -12,6 +12,8 @@ Hide hair, its shadows and accessories. Display the deformer grids over the pain
 
 Carry the turn once. Trace the skin surface and the expression controls down separate branches under the shared movement. Compare turn alone, local action alone and both. If the lip leads its skin only in combination, remove duplicated carry while retaining the local smile. If a child folds inside a smooth grid, inspect its bounds and redistribute mesh edges at the fold. Restore locks, fringe, shadows and accessories in stages.
 
+When a profile point appears on the cheek, [separate the bridge from the skin boundary](../skills/live2d-pro-rig/references/volume.md#follow-the-nose-into-the-silhouette). Return the earliest failing angle, the result with interior marks suppressed and the neighboring mouth and far eye checks. Preserve a clean comparison of the same pitch.
+
 ## Build and challenge the corners
 
 Before generating diagonals, compare the sets of objects keyed to X and Y. Check the intended shared set, axis defaults and parent spaces. Resolve accidental omissions and preserve intentional single-axis controls. Verify the reflection origin and side IDs before mirroring.
