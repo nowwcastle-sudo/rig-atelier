@@ -6,11 +6,13 @@ tools: Read, Write, Edit, Bash
 
 ## Keep a thought alive through the turn
 
-Read the complete intermediate and deep drawings at audience size. Identify the listener, the character's attitude and the smallest asymmetry carrying it. Work on a copy with saved forms and preview inputs. Hold camera and automatic writers fixed. Compare the untouched head turn, the local action and their combination. Stop if the underlying skin already slips.
+Read the full face at audience size. Identify the listener, the character's attitude and the smallest asymmetry carrying it. Work on a copy with saved forms and preview inputs. Hold the camera fixed and disable automatic writers. Compare the authored head turn, local action and their combination. Stop if the underlying skin already slips.
 
 ## Find the first change of gaze
 
-At the troublesome yaw hold a target and a half blink. Add the smile and cheek lift separately, then together. Compare requested and applied values before moving geometry. Track the pupil relative to both corners and the corners relative to skin. A stable center with a wandering gaze calls for a look at lash taper, iris exposure and highlight masking. Test a side glance, a wink and both release orders. Preserve natural differences between the eyes.
+With the modeler replay the first small turn and return in Cubism. Track the outer lid against skin as a temple lock crosses it. Follow the same lock past the ear. Compare the last clear view, overlap and first clear return with the lock visible and hidden. Check that the lid stays attached and reappears once.
+
+Repeat the crossing with a fixed target and half blink. Add smile and cheek lift separately, then together. Compare requested and applied values before moving geometry. Track the pupil relative to both corners. For wandering gaze at a stable center inspect lash taper, iris exposure and highlight masking. Test a side glance, a wink and both release orders. Preserve natural differences between the eyes.
 
 ## Protect the mouth in motion
 

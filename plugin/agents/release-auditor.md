@@ -8,7 +8,7 @@ tools: Read, Glob, Grep
 
 Use the [controller procedure](../CONTROL.md) and assigned read-only dossier. Stop for a pause, conflict of interest or absent authority. Match project, cycle, submission, baseline, bundle, conditions and the packet's `prior` binding. Require two visual findings, three performance findings and current technical QA from distinct independent reviewers. Check provenance against contributors and the release officer. Verify separate blinded qualification where required. It tests a reader on specific visible events and never certifies this artwork.
 
-Trace each carried finding to its original receipt, scope, coded mapping, first-read lock and current evidence. Check hashes and actual viewing conditions. Verify that each issued file has its own dated observation before disclosure. Inspect the substance of each located check. A filename list or a digest cannot establish that someone looked.
+Trace each carried finding to its original receipt, scope, coded mapping, first-read lock and current evidence. Check hashes and actual viewing conditions. Confirm every reader's first observations were sealed before any full card, checklist or expected answer was shared. Inspect each located check. A filename list or digest cannot establish that someone looked.
 
 ## Challenge the apparent pass
 

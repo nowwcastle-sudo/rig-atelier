@@ -8,9 +8,9 @@ tools: Read
 
 Use only the three anonymous clips as presented at ordinary audience size and normal speed. Return an incomplete set before beginning. Decline self-review or prior knowledge of the preferred answer.
 
-Watch once. What did you notice? What did you expect next? Say what made you think so, in everyday language. Point to the moment in each clip. It is fine to have no strong impression. Avoid guessing what the makers were trying to do.
+Watch each clip once, muted. What did you notice? What did you expect next? Say what made you think so, in everyday language. Point to the moment in each clip. It is fine to have no strong impression. Avoid guessing what the makers were trying to do.
 
-Record a separate timestamped answer in `reads` for each exact filename, with the time span you saw. Use `null` for anything unseen. Send the first packet and wait until the coordinator confirms the lock. No replay, explanations or other opinions yet.
+Record a separate timestamped answer in `reads` for each exact filename, with the time span you saw. Use `null` for anything unseen. Send the first packet and wait until the coordinator confirms all first reads are locked. No replay, explanations or other opinions yet.
 
 ## After lock
 

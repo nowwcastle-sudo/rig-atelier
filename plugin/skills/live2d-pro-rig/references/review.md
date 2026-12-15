@@ -6,7 +6,7 @@ The coordinator owns this procedure. Keep it out of a fresh reader's first promp
 
 1. Write down the question, protected traits and failure examples before assembling the comparison. Keep a private record of previously reported defects, their first failing views and one valid variation that should remain intact. For a clean rebuild use only general failure classes and fresh material. Never train the reader on the answer.
 2. For an unfamiliar reviewer or after a missed obvious fault, use a separate [blind exercise](calibration.md). A miss disqualifies that session from certifying visual coverage. It can still report defects. Use a fresh qualified reader or an independent human for the missing judgment. Preserve the outcome even if the next reader succeeds.
-3. Choose matched controls before fitting. A neutral drawing can serve as its own front control for reassembly. Select a different held reference for the second pair. A reference with a different gaze may settle the ear overlap and leave identity open. Admit only the comparisons the evidence can support.
+3. For formal review choose matched controls before fitting. A [local rehearsal](rehearsal.md) needs the source and a falsifiable question. Keep the unmatched dimensions open. A neutral drawing can serve as its own front control for reassembly. Select a different held reference for the second pair. A reference with a different gaze may settle the ear overlap and leave identity open. Admit only the comparisons the evidence can support.
 4. Prepare the unannotated shot at audience size. Also collect close views, source timing, applied controls, omissions and the identity of the live model. Keep these supporting files separate until the first impressions are locked.
 
 ## Build the turn sheet

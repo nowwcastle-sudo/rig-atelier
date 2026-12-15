@@ -5,14 +5,18 @@ description: "Direct Live2D Cubism production, separate artwork and diagnose rig
 
 # Direct a Live2D performance
 
-Decide what the viewer should feel in one unlabelled shot. Play or inspect the existing work at audience size before reading a maker's explanation. A first build begins with new drawings. A diagnosis begins with a reproducible failure and leaves the work unchanged unless revision was requested.
+Decide what the viewer should feel in one unlabelled shot. Play or inspect the existing work at audience size before reading a maker's explanation. A first build starts from one selected illustration. Retain its visible artwork, draw what motion reveals and prove the result in the editor. A diagnosis begins with a reproducible failure and leaves the work unchanged unless revision was requested.
 
 ## Start at the right boundary
 
-- **New commission** — Set the [brief and input boundary](references/direction.md). For an explicit reset, open an empty workspace. No archived images, prompts, recipes, models, layers, traces or fitting data enter the build. Establish a new master. Carry only authorized goals and general methods.
+- **New commission** — Set the [brief and input boundary](references/direction.md). For an explicit reset, open an empty workspace. Identify exactly which qualities must survive. A client may explicitly keep a style reference while retiring the construction. Establish a new master and exclude retired assets from construction.
 - **Focused repair** — Reproduce the complaint, preserve the best working behavior and enter the relevant row below. Use [paired measurements](references/paired-tests.md) to separate input, rig and display. Revisit the whole shot before reporting an improvement.
 - **Independent review** — The coordinator reads [review](references/review.md) and [calibration](references/calibration.md). Give the reviewer only their neutral first-read assignment. Keep maker notes, earlier findings and answer keys private.
 - **Full plugin** — Assign actual people or isolated agents under [roles](../../ROLES.md) and use the [controller](../../CONTROL.md) for formal adoption. A standalone skill supports exploration and diagnosis. A missing controller cannot confer approval.
+
+## Make the first moving proof
+
+Use the [editor rehearsal](references/rehearsal.md) as soon as a small group can move safely. A failed contact stops wider production. A bounded test can isolate the cause, or show a different independent action while the failed area stays frozen. Show what the real model does. A rehearsal cannot grant stage approval.
 
 ## Production sequence
 
@@ -21,8 +25,8 @@ Each row ends in evidence. Use the smallest shot that could disprove the current
 | Step | Work | Evidence before expanding |
 |---|---|---|
 | 1 | [Direction](references/direction.md) | Origin of each input, use, crop, intended audience, allowed changes, visible endpoint, limits and one behavior that must survive |
-| 2 | [Art direction](references/artwork.md) | A compelling front, difficult intermediate and deep turn, tested as complete illustrations. Reserve an independent comparable view outside fitting |
-| 3 | [Separation](references/artwork.md#prove-the-import) | Neutral rebuilt on contrasting backgrounds, each hidden surface revealed, registered and returned |
+| 2 | [Art direction](references/artwork.md) | A selected master with protected style cues, a predicted reveal and a way to judge it. Use studies for uncertain shapes. Reserve independent evidence before formal comparison |
+| 3 | [Separation](references/artwork.md#prove-the-import) | Same-size reassembly on contrasting backgrounds. Inspect the first exposed contact, its overshoot and its return in the editor before expanding |
 | 4 | [Head and body](references/volume.md) | Plain bilateral out-and-back turn with pitch and diagonal approaches. Follow crown, jaw, neck and collar in one view |
 | 5 | [Acting face](references/face.md) | Gaze, closure, expression and speech where applicable survive the turn, including a change made behind an occluder |
 | 6 | [Secondary motion](references/dynamics.md) | Root, first bend, loose tip and contact traced with dynamics off, direct and simulated. Preserve intentional empty spaces |

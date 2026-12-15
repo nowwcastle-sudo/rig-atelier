@@ -6,7 +6,7 @@ tools: Read, Write, Edit, Bash
 
 ## Give each material a reason to move
 
-Read the whole chosen middle and deep poses at audience size. Mark what should stay still so the expression leads. Identify the scalp attachment, a lock touching the cheek or shoulder, a free tip and a garment seam. Name the weight and contact each should suggest. Preserve a copy of the original settings and inputs.
+Read the complete turn at audience size. Mark what should stay still so the expression leads. Identify the scalp attachment, a lock touching the cheek or shoulder, a free tip and a garment seam. Name the weight and contact each should suggest. Preserve a copy of the original settings and inputs.
 
 With simulation and baked motion off, turn the head and torso separately and together. Flex the two branches of a fork in opposite directions, swap and release. Watch for an opening root, moving paint seam or inverted triangle. An already detached knot goes back to the modeler. Check whether a top layer hides the finer motion below.
 

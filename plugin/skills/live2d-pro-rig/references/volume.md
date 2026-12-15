@@ -1,14 +1,18 @@
 # Turn a head with one continuous volume
 
+Turn the [selected illustration](artwork.md) by deforming its surfaces, changing their overlap and revealing hidden paint. Use angle studies to plan the turn. Crossfading separate portraits can double the outline and replace the expression midway. Follow the same eye, cheek and hair root all the way out and back.
+
 ## Match the camera first
 
 Register the working drawing and any volume guide at a stable pitch, roll and gaze. Mark the ear insertion, eye line, jaw hinge, chin and neck base. Exclude the disputed feature when aligning. Only translate, rotate in plane and scale uniformly. Keep the untouched outlines beside the registered pair. Note any disagreement in camera, stylization or expression that prevents a comparison.
 
-Use a solid to answer a named question about overlap or volume. Project the useful boundary into the drawing, then decide how to express it in this character's line language. Do not fit an independent view. A sculpture used to check overlap cannot settle likeness at an unmatched pitch. If the guide improves a landmark but loses the character, retain the stronger drawing.
+Use a solid to answer a named question about overlap or volume. Project the useful boundary into the drawing, then decide how to express it in this character's line language. A sculpture at an unmatched pitch cannot settle likeness. Keep the independent comparison out of fitting.
 
 ## Choose what must change at the turn
 
-Block front, a small departure, the most difficult intermediate and the endpoint on each side as **complete drawings**. Judge them before interpolation. Ask which contour should lengthen, which should disappear, and where the observer's gaze should land. Use the eye line and facial centerline to relate the nose, lip seam and chin. Establish the head on the neck before adding ornamental motion.
+Block the whole head and neck in the model at front, a small departure, the difficult intermediate and the endpoint on each side. Use the eye line and facial centerline to relate the nose, lip seam and chin. Check which contour lengthens, which disappears and where the gaze lands before adding secondary motion.
+
+Build parallax into the turn. Track the projecting nose against the cheek, the far eye against the bridge and the ear against the jaw hinge. As the far eye recedes, shorten its projected span and use the bridge or fringe mask for the part actually covered. Keep gaze and lid closure working beneath the mask. Change the expression while the feature is hidden and reveal its current state on return.
 
 ### Check the first few degrees
 
@@ -39,8 +43,8 @@ Compare base color, lock-bound paint and moving accents on the same input. A war
 
 ## Turn a drawing into a testable rig
 
-1. Give the head one common transport. Separate skin, features, scalp and neck corrections where different depths demand parallax. Preserve the root of the hair and the freedom of the acting controls. Test eye, brow and mouth actions under a held turn.
+1. Move the head with one common parent. Add local corrections for skin, features, scalp and neck where depths differ. Anchor the hair roots. Hold a small smile through the turn, then test eye, brow and mouth actions at a fixed angle. Watch for the turn itself to erase or exaggerate the expression.
 2. With automation disabled sweep yaw, then pitch. Compare parent alone, skin added, local corrections, then restored hair. Where supported, use a parent-only grid edit on a copy with the child visible. Confirm child paint holds still before switching back to ordinary deformation.
-3. Check intended X/Y membership and reflection origins before corner synthesis. Preserve deliberate single-axis controls. Generated corners are drafts. Approach each by X then Y, Y then X, direct diagonal and reverse. Investigate unequal outputs at identical static inputs before smoothing.
+3. Check intended X/Y membership and reflection origins before corner synthesis. Preserve deliberate single-axis controls. Treat generated corners as drafts. Approach all four yaw and pitch combinations by X then Y, Y then X and a direct diagonal. Reverse each path through the same intermediate contacts. Investigate unequal outputs at identical static inputs before smoothing.
 4. At a kink examine the last intact sample, the first broken one and both adjacent poses. Try a targeted intermediate key or a curved interpolation on one axis. Reject overshoot that reverses the intended travel. Verify the same motion on the opposite side and in the exported host.
-5. Freeze the candidate and mapping. Compare the independent view at audience size and in close-up. Test entry, the held expression change and return. Keep scope and timing fixed. A still cannot certify the transition.
+5. Freeze the model and mapping. Compare the reserved view with the matching render at audience size and in close-up. Play entry, the held expression change and return without a reset. If a contact fails, isolate the [visible edge](paired-tests.md#isolate-a-visible-edge) and repeat that passage before applying the method elsewhere.

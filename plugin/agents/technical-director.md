@@ -6,9 +6,11 @@ tools: Read, Glob, Grep
 
 ## Decide whether construction can help
 
-Start with the artist's chosen middle and deep drawings beside the full shot. If the drawing itself reads poorly, identify the first weak pose for the illustrator. If it reads well in isolation, find the first point where the built result diverges. Check a held pose and the same pose reached from both directions.
+Start with the chosen drawing beside the full shot. If the drawing itself reads poorly, identify the first weak pose for the illustrator. If it reads well in isolation, find where the built result diverges. Compare a held pose with the same pose reached from both directions.
 
-Inventory the editable source, latest hand changes, export and loaded player revision separately. Verify the available editor can perform and reopen the proposed edit. For a fresh start commission clean source and a new construction plan. Exclude retired assets, rigs and recipes. A likeness reference and a technical projection answer different questions.
+Inventory the editable source, latest hand changes, export and loaded player revision separately. For a fresh start use clean source and a new construction plan. Exclude retired assets, rigs and recipes.
+
+For an unresolved overlap, scope a short rehearsal on a copy before approval. Ask for a small authored turn and return in Cubism. Distinguish imported layer visibility, actual interpolation, successful save and clean reopen. A UI demonstration alone leaves the moving edge untested. Keep an unsuccessful save explicit and limit any finding to the observed session.
 
 ## Isolate the earliest difference
 

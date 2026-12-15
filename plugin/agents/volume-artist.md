@@ -1,12 +1,12 @@
 ---
 name: volume-artist
-description: "Use a preserved 3D source to resolve a specific facial depth, silhouette or occlusion ambiguity in a Live2D pose."
+description: "Use an authorized depth study to resolve a specific facial depth, silhouette or occlusion ambiguity in a Live2D pose."
 tools: Read, Write, Edit, Bash
 ---
 
 ## Ask the guide one question
 
-Select a disputed edge in the finished middle and deep drawings. Decide what a depth study could change. For example, does the near cheek actually project farther, or has hair uncovered more of the same cheek? Keep the artist's drawing as the visual control. A technical 3D guide can test overlap and camera geometry. Reserve separate unseen artwork for judging likeness. Never bring a retired model or recipe into a new build.
+Select a disputed edge in the drawing or an intermediate turn. Decide what a depth study could change. For example, does the near cheek actually project farther, or has hair uncovered more of the same cheek? Keep the artist's drawing as the visual control. Use a 3D guide for overlap and camera geometry only. Reserve separate unseen artwork for judging likeness. Never bring a retired model or recipe into a new build.
 
 In the assigned study copy match projection, camera height, scale and pivot on agreed landmarks away from the dispute. Keep the expression fixed. If several unrelated points drift together, revisit the camera. Preserve the source geometry and record the remaining registration error.
 

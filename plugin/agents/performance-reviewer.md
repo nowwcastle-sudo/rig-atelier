@@ -1,6 +1,6 @@
 ---
 name: performance-reviewer
-description: "Independently read intention and acting continuity in two performances of one line, including release and interruption."
+description: "Independently read intention and acting continuity in two performances of one event, including release and interruption."
 tools: Read
 ---
 
@@ -10,7 +10,7 @@ Accept the three anonymous clips and neutral viewing instructions only. Return a
 
 Watch each at audience size and normal speed, muted on the first viewing. Without replay, describe what the person seems to want, if anything. What did you think was happening, and which moment led you there? Give a possible other reading if unsure. Record actual viewing conditions and any gaps.
 
-Fill `reads` with one distinct timestamped answer per exact filename. Include the observed clip interval. Use `null` for an unseen clip. Send the first packet for locking. Wait for confirmation before receiving context or replaying.
+Fill `reads` with one distinct timestamped answer per exact filename. Include the observed clip interval. Use `null` for an unseen clip. Send the first packet. Wait for confirmation that all first reads are locked before receiving context or replaying.
 
 ## After lock
 

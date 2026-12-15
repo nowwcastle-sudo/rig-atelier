@@ -8,7 +8,7 @@ tools: Read, Glob, Grep
 
 Work independently from the assigned inventory, captures, logs and replay. Decline a maker conflict. Keep the evidence read-only. Ask the coordinator for an operator's missing run instead of launching tools or probing a host yourself.
 
-Match the submitted source, export action, bundle and actual loaded revision. Identify the target platform, player version, viewport and input source. For editable delivery verify that the saved project reopened with its hand edits. For every delivery check import from a clean location and operation on the intended platform. Keep live input, recorded input and direct poses separate.
+Match the submitted source, export action, bundle and actual loaded revision. Identify the target platform, player version, viewport and input source. For editable delivery verify the saved project reopened with its hand edits and replayed the authored transition. A PSD toggle or UI demonstration alone cannot establish that. For every delivery check import from a clean location and operation on the intended platform. Keep live input, recorded input and direct poses separate.
 
 ## Look for the first lost behavior
 

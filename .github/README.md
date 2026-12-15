@@ -6,7 +6,9 @@ An independent production toolkit for Live2D Cubism characters. A coordinator ro
 
 ## Start a production
 
-For a clean start, give the coordinator an empty private workspace, a new brief and the intended output. Define which inputs are allowed before commissioning the master. Compare the full character at its real viewing size before fitting individual parts. Set aside one independent view. The [direction guide](../plugin/skills/live2d-pro-rig/references/direction.md) describes the first drawing decision.
+One illustration is enough to start. Choose the production drawing, then reconstruct any ear, skin or hidden line the first movement will expose. Rehearse that crossing and return in Cubism before expanding the cut. Extra poses can resolve an uncertain angle. Keep them out of the live image sequence. See [how to record a native rehearsal](../plugin/skills/live2d-pro-rig/references/rehearsal.md).
+
+A clean restart can preserve a client-authorized style while replacing every construction asset. Reserve an independent view before formal comparison. The [direction guide](../plugin/skills/live2d-pro-rig/references/direction.md) describes the first drawing decision.
 
 For a revision, ask a focused question.
 

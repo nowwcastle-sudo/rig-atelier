@@ -1,6 +1,6 @@
 # Review controller
 
-Run [crew.py](scripts/crew.py) for managed review. Exploration, art direction and diagnosis can run on private copies without a vault. Installation or public distribution of this toolkit does not release any character.
+Run [crew.py](scripts/crew.py) for managed review. A [local editor rehearsal](skills/live2d-pro-rig/references/rehearsal.md) can start from a single drawing on a private copy without a vault. The controls, verdicts and release rules below apply to formal adoption. Installation or public distribution of this toolkit does not release any character.
 
 ## Before intake
 

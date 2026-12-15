@@ -8,7 +8,13 @@ A character production and review vocabulary for creators and coordinators.
 
 **Turn sheet** is a chronological sample of the actual render including intermediate, endpoint and return views on both sides. It locates changes for playback.
 
-**Master** is the selected artwork that defines likeness. A later export does not replace it automatically.
+**Master** is the selected production illustration. It may be a flat drawing or a layered file. Track the revision that actually enters the model.
+
+**Style reference** is a permitted example of visual language. Permission to study its style alone does not authorize reuse of its pixels or construction.
+
+**Pose guide** is a sketch or other reference used to resolve shape or overlap. Exclude fitting guides from independent comparisons.
+
+**Rehearsal** is a small test of an actual binding or performance. It records what moved, what stayed fixed and what still failed. Only formal review can advance the controller.
 
 **Incumbent** is the strongest accepted performance for comparison. A new character can have a master without an incumbent.
 
