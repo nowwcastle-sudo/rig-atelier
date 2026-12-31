@@ -46,39 +46,39 @@ class PreflightError(Exception):
 def _is_link_or_junction(path: Path) -> bool:
     if path.is_symlink():
         return True
-    is_junction = getattr(path, "is_junction", None)
-    if is_junction is not None and is_junction():
+    is_junc = getattr(path, "is_junction", None)
+    if callable(is_junc) and is_junc():
         return True
-    if os.name == "nt":
-        try:
-            st = os.lstat(path)
-        except OSError:
-            return False
-        attrs = getattr(st, "st_file_attributes", 0)
-        if attrs & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400):
-            tag = getattr(st, "st_reparse_tag", 0)
-            mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-            symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-            if tag in (0, mount_tag, symlink_tag):
-                return True
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    if sys.platform == "win32" or os.name == "nt":
+        reparse_tag = getattr(st, "st_reparse_tag", 0)
+        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
+        if reparse_tag in (mount_tag, symlink_tag):
+            return True
+        if not callable(is_junc) and reparse_tag == 0:
+            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
     return False
 
 
 def _validate_input_path(path: Path) -> None:
-    abs_path = Path(os.path.abspath(path))
-    candidates = [abs_path, *abs_path.parents]
-    if path != abs_path:
-        candidates.append(path)
-    for candidate in candidates:
-        if sys.platform == "darwin" and str(candidate) in ("/var", "/tmp", "/etc"):
-            continue
-        if _is_link_or_junction(candidate):
-            raise PreflightError("unsafe_path", f"Symlinks and NTFS junctions are not allowed: {candidate}")
-    if not path.exists():
-        raise PreflightError("file_not_found", f"Input PSD does not exist: {path}")
-    if not path.is_file():
+    if _is_link_or_junction(path):
+        raise PreflightError("unsafe_path", f"Symlinks and NTFS junctions are not allowed: {path}")
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        raise PreflightError("file_not_found", f"Input PSD does not exist: {path}") from None
+    except OSError as exc:
+        raise PreflightError("io_error", f"Cannot access input PSD: {exc}") from exc
+    if not stat.S_ISREG(st.st_mode):
         raise PreflightError("not_regular_file", f"Input path is not a regular file: {path}")
-    size = path.stat().st_size
+    size = st.st_size
     if size > MAX_FILE_BYTES:
         raise PreflightError(
             "file_too_large",

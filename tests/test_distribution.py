@@ -1,6 +1,7 @@
 """Distribution, hygiene, link, and standalone CLI smoke tests."""
 from __future__ import annotations
 
+import functools
 import json
 import re
 import shutil
@@ -35,6 +36,7 @@ def gfm_anchor(heading_text: str, counts: dict[str, int]) -> str:
     return slug if idx == 0 else f"{slug}-{idx}"
 
 
+@functools.lru_cache(maxsize=None)
 def collect_headings(md_path: Path) -> set[str]:
     anchors: set[str] = set()
     counts: dict[str, int] = {}
@@ -155,11 +157,7 @@ class Distribution(unittest.TestCase):
             SKILL / "scripts/check_trace.py",
             SKILL / "scripts/calibrate.py",
         ]
-        for old_ref in (
-            "acting.md", "artwork.md", "calibration.md", "direction.md",
-            "dynamics.md", "evidence.md", "face.md", "paired-tests.md",
-            "rehearsal.md", "review.md", "runtime.md", "volume.md",
-        ):
+        for old_ref in ("calibration.md", "evidence.md", "review.md"):
             purged.append(SKILL / "references" / old_ref)
 
         for path in purged:
@@ -173,7 +171,23 @@ class Distribution(unittest.TestCase):
         self.assertLessEqual(len(raw), 9000)
 
         refs = {p.name for p in (SKILL / "references").glob("*.md")}
-        self.assertEqual(refs, {"model-psd-audit.md", "parameters-vbridger.md", "rehearsal-visual-qa.md"})
+        self.assertEqual(
+            refs,
+            {
+                "acting.md",
+                "artwork.md",
+                "direction.md",
+                "dynamics.md",
+                "face.md",
+                "model-psd-audit.md",
+                "paired-tests.md",
+                "parameters-vbridger.md",
+                "rehearsal-visual-qa.md",
+                "rehearsal.md",
+                "runtime.md",
+                "volume.md",
+            },
+        )
 
         scripts = {p.name for p in (SKILL / "scripts").glob("*.py")}
         self.assertEqual(
@@ -202,6 +216,9 @@ class Distribution(unittest.TestCase):
         forbidden = re.compile(
             r"(?i)(file:///|[a-z]:\\users\\|/users/[^/]+/|notebooklm\.google\.com/notebook/|-----BEGIN .*PRIVATE KEY|\bnlm\b)"
         )
+        obsolete = re.compile(
+            r"(?i)(\bcrew\.py\b|\bROLES\.md\b|\bCONTROL\.md\b|\bscreen_test\.py\b|\bcheck_sweep\.py\b|\bcheck_trace\.py\b|\bcalibrate\.py\b)"
+        )
         for path in PLUGIN.rglob("*"):
             self.assertFalse(path.is_symlink(), f"Symlink found: {path}")
             self.assertFalse(getattr(path, "is_junction", lambda: False)(), f"Junction found: {path}")
@@ -209,6 +226,7 @@ class Distribution(unittest.TestCase):
                 self.assertIn(path.suffix, {".md", ".json", ".py", ".yaml"})
                 content = path.read_text("utf-8")
                 self.assertNotRegex(content, forbidden)
+                self.assertNotRegex(content, obsolete)
 
     def test_standalone_skill_external_smoke(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -230,18 +248,9 @@ class Distribution(unittest.TestCase):
             fixtures = Path(tmp) / "fixtures"
             fixtures.mkdir()
 
-            # 1. psd_preflight.py
             psd_path = fixtures / "sample.psd"
             build_minimal_psd(psd_path)
-            r_psd = subprocess.run(
-                [sys.executable, "-B", "scripts/psd_preflight.py", str(psd_path)],
-                cwd=standalone, capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(r_psd.returncode, 0, f"{r_psd.stderr}\n{r_psd.stdout}")
-            psd_data = json.loads(r_psd.stdout)
-            self.assertTrue(psd_data["ok"])
 
-            # 2. audit_model.py
             model_dir = fixtures / "model"
             model_dir.mkdir()
             build_minimal_moc3(model_dir / "hero.moc3")
@@ -257,15 +266,7 @@ class Distribution(unittest.TestCase):
                 }),
                 encoding="utf-8",
             )
-            r_audit = subprocess.run(
-                [sys.executable, "-B", "scripts/audit_model.py", str(model_json)],
-                cwd=standalone, capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(r_audit.returncode, 0, f"{r_audit.stderr}\n{r_audit.stdout}")
-            audit_data = json.loads(r_audit.stdout)
-            self.assertEqual(audit_data["errors"], [])
 
-            # 3. plan_poses.py
             inv_path = fixtures / "inventory.json"
             inv_path.write_text(
                 json.dumps({
@@ -275,35 +276,55 @@ class Distribution(unittest.TestCase):
                 encoding="utf-8",
             )
             poses_out = fixtures / "poses.json"
-            r_plan = subprocess.run(
-                [sys.executable, "-B", "scripts/plan_poses.py", str(inv_path), "--out", str(poses_out)],
-                cwd=standalone, capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(r_plan.returncode, 0, f"{r_plan.stderr}\n{r_plan.stdout}")
-            poses_data = json.loads(poses_out.read_text("utf-8"))
-            self.assertIsInstance(poses_data, list)
-            self.assertGreaterEqual(len(poses_data), 2)
 
-            # 4. visual_diff.py
             f0 = fixtures / "f0.png"
             f1 = fixtures / "f1.png"
             build_minimal_png(f0, rgba=(200, 100, 50, 255))
             build_minimal_png(f1, rgba=(220, 110, 60, 255))
-            r_vis = subprocess.run(
-                [sys.executable, "-B", "scripts/visual_diff.py", "--frames", str(f0), str(f1)],
-                cwd=standalone, capture_output=True, text=True, timeout=10,
-            )
-            self.assertEqual(r_vis.returncode, 0, f"{r_vis.stderr}\n{r_vis.stdout}")
-            vis_data = json.loads(r_vis.stdout)
-            self.assertEqual(vis_data["frames_analyzed"], 2)
 
-            # 5. cubism_pose.py --help
-            r_help = subprocess.run(
-                [sys.executable, "-B", "scripts/cubism_pose.py", "--help"],
-                cwd=standalone, capture_output=True, text=True, timeout=10,
+            commands = {
+                "psd": ("scripts/psd_preflight.py", [str(psd_path)]),
+                "audit": ("scripts/audit_model.py", [str(model_json)]),
+                "plan": ("scripts/plan_poses.py", [str(inv_path), "--out", str(poses_out)]),
+                "visual": ("scripts/visual_diff.py", ["--frames", str(f0), str(f1)]),
+                "cubism_help": ("scripts/cubism_pose.py", ["--help"]),
+            }
+
+            runner = (
+                "import contextlib, io, json, runpy, sys; from pathlib import Path; "
+                "cmds = json.loads(sys.argv[1]); out = {}; "
+                "\nfor name, (script, argv) in cmds.items():\n"
+                "    sp = str(Path(script).resolve()); sd = str(Path(sp).parent)\n"
+                "    sys.path[0] = sd; sys.argv = [sp, *argv]\n"
+                "    ob, eb = io.StringIO(), io.StringIO(); rc = 0\n"
+                "    try:\n"
+                "        with contextlib.redirect_stdout(ob), contextlib.redirect_stderr(eb):\n"
+                "            runpy.run_path(sp, run_name='__main__')\n"
+                "    except SystemExit as exc:\n"
+                "        rc = 0 if exc.code is None else int(exc.code)\n"
+                "    out[name] = {'rc': rc, 'stdout': ob.getvalue(), 'stderr': eb.getvalue()}\n"
+                "print(json.dumps(out))"
             )
-            self.assertEqual(r_help.returncode, 0, f"{r_help.stderr}\n{r_help.stdout}")
-            self.assertIn("cubism", r_help.stdout.lower())
+            proc = subprocess.run(
+                [sys.executable, "-B", "-c", runner, json.dumps(commands)],
+                cwd=standalone,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(proc.returncode, 0, f"{proc.stderr}\n{proc.stdout}")
+            results = json.loads(proc.stdout)
+
+            for name, res in results.items():
+                self.assertEqual(res["rc"], 0, f"{name}: {res['stderr']}\n{res['stdout']}")
+
+            self.assertTrue(json.loads(results["psd"]["stdout"])["ok"])
+            self.assertEqual(json.loads(results["audit"]["stdout"])["errors"], [])
+            poses_data = json.loads(poses_out.read_text("utf-8"))
+            self.assertIsInstance(poses_data, list)
+            self.assertGreaterEqual(len(poses_data), 2)
+            self.assertEqual(json.loads(results["visual"]["stdout"])["frames_analyzed"], 2)
+            self.assertIn("cubism", results["cubism_help"]["stdout"].lower())
 
 
 if __name__ == "__main__":

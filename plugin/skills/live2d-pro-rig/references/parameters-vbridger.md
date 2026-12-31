@@ -2,7 +2,7 @@
 
 ## Canonical Live2D + VBridger Axes
 
-`plan_poses.py` discovers active axes dynamically from a parameter inventory JSON, `.cdi3.json`, or `.model3.json` and emits **24–32** high-signal diagnostic poses (identical neutral baseline at `[0]` and `[-1]`, head XYZ extremes, oblique head+body counter-turns, eye blinks/winks, brow range, gaze extremes + gaze-under-turn, mouth form/open, VBridger jaw/mouth shapes, and speaking-while-turned obliques).
+`plan_poses.py` discovers active axes dynamically from a parameter inventory JSON, `.cdi3.json`, or `.model3.json` and emits **24–32** high-signal diagnostic poses (identical neutral baseline at `[0]` and `[-1]`, head XYZ extremes, oblique head+body counter-turns, eye blinks/winks, brow range, gaze extremes + gaze-under-turn, mouth form/open, VBridger jaw/mouth shapes, and speaking-while-turned obliques). See [Acting face & VBridger ownership](face.md#vbridger-arkit-mapping-and-double-jaw-drive-prevention) to separate lip-gap ownership (`ParamMouthOpenY`) from chin lowering (`ParamJawOpen`) and prevent double jaw drive.
 
 | Role | Default Parameter ID | Legacy Alias | Scope |
 |---|---|---|---|
@@ -18,15 +18,16 @@
 
 ```sh
 python -B scripts/plan_poses.py model.cdi3.json --out poses.json
-python -B scripts/plan_poses.py inventory.json --map custom_roles.json --out poses.json
+python -B scripts/plan_poses.py inventory.json --map custom_roles.json --out poses.json --force
 ```
 
 - Override role mappings with `--map roles.json` (set a role to `null` to exclude it).
-- `--out` fails if the target already exists or if the target/parent is a symlink or NTFS junction.
+- **Safe overwrite (`--force` / `-f`)**: By default, `--out` refuses to overwrite an existing file (`exit 2`). Pass `--force` (or `-f`) for iterative reruns to atomically overwrite an existing regular file via a temporary file in the same directory (`flush`, `os.fsync`, `os.replace`).
+- **Path boundary**: Ancestor workspace directories above inputs or `--out` may be NTFS junctions or symlinks, while leaf files (inputs, `--map`, `--out`), non-regular targets (directories/junctions/devices), and package-internal assets referenced from `.model3.json` cannot be symlinks or junctions (`exit 2` even with `--force`).
 
 ## Live Probing (`cubism_pose.py`)
 
-Built on pure-stdlib RFC 6455 WebSockets (`socket`, `hashlib`, `base64`, `struct`) with zero external dependencies.
+Built on pure-stdlib RFC 6455 WebSockets (`socket`, `hashlib`, `base64`, `struct`) with zero external dependencies. See [Paired tests & local editor probe](paired-tests.md#optional-local-cubism-editor-and-vtube-studio-probe) for verification and recovery discipline.
 
 ### Cubism Editor (`ws://127.0.0.1:22033`)
 
@@ -37,7 +38,7 @@ python -B scripts/cubism_pose.py character.cmo3 --runtime cubism --standard --to
 ```
 
 - `target()` is queried once per session and verified on exit, cutting RPC overhead drastically.
-- `--token-file` caches runtime-keyed approval tokens (`{"cubism": "...", "vts": "..."}`) with `0o600` permissions (never printed to stdout/stderr). Stale tokens automatically trigger one re-registration within `--wait`.
+- `--token-file` caches runtime-keyed approval tokens (`{"cubism": "...", "vts": "..."}`) with `0o600` permissions (never printed to stdout/stderr). Stale tokens automatically trigger one re-registration within `--wait`. Workspace ancestors may be junctions/symlinks; leaf `--poses`, `--token-file`, and target `.cmo3` files must be regular non-link files.
 
 ### VTube Studio (`ws://127.0.0.1:8001`)
 

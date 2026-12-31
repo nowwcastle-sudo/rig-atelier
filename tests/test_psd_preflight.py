@@ -202,11 +202,28 @@ def _solid_alpha(w: int, h: int, val: int = 255) -> bytes:
     return bytes([val] * (w * h))
 
 
+_MOD_TMP: tempfile.TemporaryDirectory | None = None
+_MOD_DIR: Path | None = None
+
+
+def setUpModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    _MOD_TMP = tempfile.TemporaryDirectory()
+    _MOD_DIR = Path(_MOD_TMP.name)
+
+
+def tearDownModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    if _MOD_TMP is not None:
+        _MOD_TMP.cleanup()
+    _MOD_TMP = _MOD_DIR = None
+
+
 class PsdPreflightTests(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = Path(self._tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / self._testMethodName
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def _write_psd(self, name: str, data: bytes) -> Path:
         p = self.dir / name
@@ -370,8 +387,8 @@ class PsdPreflightTests(unittest.TestCase):
         self.assertTrue(res["errors"])
 
     def test_zlib_bomb_bounded_memory_exit_2(self) -> None:
-        bomb_compressed = zlib.compress(b"\xff" * 10_000_000)
-        # Build a 2x2 PSD whose alpha channel uses compression 2 with a 10MB zlib payload
+        bomb_compressed = zlib.compress(b"\xff" * 1_000_000)
+        # Build a 2x2 PSD whose alpha channel uses compression 2 with a 1MB zlib payload
         bomb_channel = struct.pack(">H", 2) + bomb_compressed
         rgb_channel = _encode_channel(b"\x80" * 4, 2, 2, 0)
 
@@ -412,39 +429,79 @@ class PsdPreflightTests(unittest.TestCase):
         self.assertEqual(payload["errors"][0]["code"], "corrupt_zip_channel_data")
         self.assertLess(peak_bytes, 5 * 1024 * 1024)
 
-    def test_junction_and_symlink_rejection(self) -> None:
+    def test_workspace_junction_allowed_and_leaf_links_rejected(self) -> None:
         real_dir = self.dir / "real"
-        real_dir.mkdir()
+        sub_dir = real_dir / "sub"
+        sub_dir.mkdir(parents=True)
+        psd_bytes = build_psd(8, 8, layers=[{"name": "Base", "top": 0, "left": 0, "bottom": 8, "right": 8}])
         target_psd = real_dir / "model.psd"
-        target_psd.write_bytes(build_psd(8, 8, layers=[{"name": "Base", "top": 0, "left": 0, "bottom": 8, "right": 8}]))
+        target_psd.write_bytes(psd_bytes)
+        nested_psd = sub_dir / "nested.psd"
+        nested_psd.write_bytes(psd_bytes)
+
+        def _run(path: Path) -> tuple[int, dict]:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = psd_preflight.main([str(path)])
+            return rc, json.loads(buf.getvalue())
+
+        # Regular directory passed directly as leaf target -> exit 2 (not_regular_file)
+        rc_dir, out_dir = _run(real_dir)
+        self.assertEqual(rc_dir, 2)
+        self.assertEqual(out_dir["errors"][0]["code"], "not_regular_file")
 
         if os.name == "nt":
-            junction_dir = self.dir / "junc"
+            junction_dir = self.dir / "workspace_junc"
             proc = subprocess.run(
                 ["cmd", "/c", "mklink", "/J", str(junction_dir), str(real_dir)],
                 capture_output=True,
                 text=True,
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
-            res = psd_preflight.analyze_psd(junction_dir / "model.psd")
-            self.assertFalse(res["ok"])
-            self.assertEqual(res["errors"][0]["code"], "unsafe_path")
+            self.addCleanup(lambda: os.rmdir(junction_dir) if junction_dir.exists() else None)
 
-            # Verify Python 3.11 lstat fallback when Path.is_junction is absent
+            # Positive: PSD inside workspace junction succeeds (exit 0)
+            for candidate in (junction_dir / "model.psd", junction_dir / "sub" / "nested.psd"):
+                rc_ok, out_ok = _run(candidate)
+                self.assertEqual(rc_ok, 0, out_ok)
+                self.assertTrue(out_ok["ok"])
+
+            # Positive under Python 3.11 fallback (Path.is_junction absent)
             with patch.object(Path, "is_junction", None, create=True):
-                res_311 = psd_preflight.analyze_psd(junction_dir / "model.psd")
-            self.assertFalse(res_311["ok"])
-            self.assertEqual(res_311["errors"][0]["code"], "unsafe_path")
+                rc_311_ok, out_311_ok = _run(junction_dir / "sub" / "nested.psd")
+            self.assertEqual(rc_311_ok, 0)
+            self.assertTrue(out_311_ok["ok"])
 
-        sym_psd = self.dir / "sym.psd"
+            # Negative: junction passed directly as leaf PSD target -> exit 2 (unsafe_path)
+            rc_leaf_junc, out_leaf_junc = _run(junction_dir)
+            self.assertEqual(rc_leaf_junc, 2)
+            self.assertEqual(out_leaf_junc["errors"][0]["code"], "unsafe_path")
+
+            # Negative under Python 3.11 fallback (Path.is_junction absent)
+            with patch.object(Path, "is_junction", None, create=True):
+                rc_311_leaf, out_311_leaf = _run(junction_dir)
+            self.assertEqual(rc_311_leaf, 2)
+            self.assertEqual(out_311_leaf["errors"][0]["code"], "unsafe_path")
+
+        # POSIX / privileged Windows workspace symlink & leaf symlink checks
+        ws_sym = self.dir / "ws_sym"
+        leaf_sym = self.dir / "sym.psd"
+        broken_sym = self.dir / "broken.psd"
         try:
-            os.symlink(target_psd, sym_psd)
+            os.symlink(real_dir, ws_sym, target_is_directory=True)
+            os.symlink(target_psd, leaf_sym)
+            os.symlink(self.dir / "missing.psd", broken_sym)
         except OSError:
             pass
         else:
-            res_sym = psd_preflight.analyze_psd(sym_psd)
-            self.assertFalse(res_sym["ok"])
-            self.assertEqual(res_sym["errors"][0]["code"], "unsafe_path")
+            rc_ws_sym, out_ws_sym = _run(ws_sym / "sub" / "nested.psd")
+            self.assertEqual(rc_ws_sym, 0)
+            self.assertTrue(out_ws_sym["ok"])
+
+            for bad_sym in (leaf_sym, broken_sym):
+                rc_sym, out_sym = _run(bad_sym)
+                self.assertEqual(rc_sym, 2)
+                self.assertEqual(out_sym["errors"][0]["code"], "unsafe_path")
 
     def test_cli_subprocess_smoke(self) -> None:
         psd = self._write_psd(

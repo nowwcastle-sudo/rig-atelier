@@ -2,7 +2,7 @@
 
 ## Capture Discipline
 
-Capture PNG frames at fixed canvas resolution and consistent camera zoom against a transparent or uniform background so alpha boundaries remain clean:
+Capture PNG frames at fixed canvas resolution and consistent camera zoom against a transparent or uniform background so alpha boundaries remain clean. Follow [Editor rehearsal](rehearsal.md) and [Paired tests](paired-tests.md) for isolation takes, endpoint-to-intermediate sweeps, and sampled vs real-time disclosure:
 
 1. **Neutral baseline (`neutral.png`)**: Default parameter values after physics settles.
 2. **Symmetric pair (`left.png`, `right.png`)**: Equal and opposite head/body turns (e.g., `ParamAngleX = -30` vs `+30`).
@@ -26,5 +26,6 @@ python -B scripts/visual_diff.py --neutral neutral.png --left left.png --right r
 ### Input & Output Contracts
 
 - Provide at least 2 valid non-interlaced PNG files with identical `[width, height]` (`<= 16384` px per side, `<= 67,108,864` total pixels, `<= 100 MB` file size).
+- **Leaf-only file validation**: PNG frames residing inside an NTFS junction or symlinked workspace directory pass (`exit 0`), while symlink/junction leaf files or directories/junctions passed directly as PNG arguments fail (`exit 2`).
 - `--left` and `--right` must be supplied together and require `--neutral` (or `--frames` starting with `f0.png` as reference).
 - Outputs structured JSON (`ok`, `dimensions`, `frames_analyzed`, `frozen_frames`, `jump_anomalies`, `symmetry`, `alpha_tears`, `warnings`) on `stdout`.

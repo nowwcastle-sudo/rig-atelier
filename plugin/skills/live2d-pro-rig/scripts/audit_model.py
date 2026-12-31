@@ -52,31 +52,26 @@ def _is_link_or_junction(path: Path) -> bool:
         st = os.lstat(path)
     except OSError:
         return False
-    reparse_tag = getattr(st, "st_reparse_tag", 0)
-    mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-    symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-    if reparse_tag and reparse_tag in (mount_tag, symlink_tag):
+    if stat.S_ISLNK(st.st_mode):
         return True
-    if not callable(is_junc) and sys.platform == "win32":
-        reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-        return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
+    if sys.platform == "win32" or os.name == "nt":
+        reparse_tag = getattr(st, "st_reparse_tag", 0)
+        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
+        if reparse_tag in (mount_tag, symlink_tag):
+            return True
+        if not callable(is_junc) and reparse_tag == 0:
+            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
     return False
 
 
-def _check_no_link_ancestors(path: Path) -> None:
-    abs_path = Path(os.path.abspath(path))
-    for ancestor in (abs_path, *abs_path.parents):
-        if sys.platform == "darwin" and str(ancestor) in ("/var", "/tmp", "/etc"):
-            continue
-        if _is_link_or_junction(ancestor):
-            raise ValueError(f"Symlink or junction path is not allowed: {ancestor.name or ancestor}")
-
-
 def _validate_regular_non_link(path: Path) -> None:
-    _check_no_link_ancestors(path)
+    if _is_link_or_junction(path):
+        raise ValueError(f"Symlink or junction path is not allowed: {path.name or path}")
     st = os.lstat(path)
     if not stat.S_ISREG(st.st_mode):
-        raise ValueError(f"Path is not a regular file: {path.name}")
+        raise ValueError(f"Path is not a regular file: {path.name or path}")
 
 
 def unique(pairs: list[tuple[str, Any]]) -> Data:
@@ -120,14 +115,13 @@ def inside(root: Path, name: str) -> Path:
     if rel.startswith("/") or rel.endswith("/"):
         raise ValueError("Reference outside model package")
     segments = rel.split("/")
-    if ".." in segments or any(t != t.rstrip(" ") for t in segments):
-        raise ValueError("Parent directory traversal or trailing space in reference")
-    parts = Path(rel).parts
-    if not parts:
-        raise ValueError("Empty reference path")
-    _check_no_link_ancestors(root)
-    current = root
-    for part in parts:
+    if not segments or any(not t or t in (".", "..") or t != t.rstrip(" ") for t in segments):
+        raise ValueError("Invalid relative asset reference")
+    root_resolved = root.resolve()
+    if not root_resolved.is_dir():
+        raise ValueError("Missing package root directory")
+    current = root_resolved
+    for part in segments:
         if not current.is_dir():
             raise ValueError("Invalid directory component in reference")
         if not any(entry.name == part for entry in current.iterdir()):
@@ -135,11 +129,11 @@ def inside(root: Path, name: str) -> Path:
         current = current / part
         if _is_link_or_junction(current):
             raise ValueError("Linked or junction asset is not allowed")
-    root_resolved = root.resolve()
-    path = current.resolve()
-    if not path.is_relative_to(root_resolved) or not path.is_file():
+    resolved = current.resolve()
+    st = os.lstat(resolved)
+    if not resolved.is_relative_to(root_resolved) or not stat.S_ISREG(st.st_mode):
         raise ValueError("Missing file or reference outside model package")
-    return path
+    return resolved
 
 
 def signature(path: Path) -> str:

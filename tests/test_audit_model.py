@@ -73,11 +73,28 @@ def run_main_capture(argv: list[str]) -> tuple[int, dict, str]:
     return code, json.loads(out.getvalue()), err.getvalue()
 
 
+_MOD_TMP: tempfile.TemporaryDirectory | None = None
+_MOD_DIR: Path | None = None
+
+
+def setUpModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    _MOD_TMP = tempfile.TemporaryDirectory()
+    _MOD_DIR = Path(_MOD_TMP.name)
+
+
+def tearDownModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    if _MOD_TMP is not None:
+        _MOD_TMP.cleanup()
+    _MOD_TMP = _MOD_DIR = None
+
+
 class TestMoc3BinaryParser(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"moc3_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def test_valid_versions_little_and_big_endian(self):
         expected_labels = {
@@ -131,14 +148,14 @@ class TestMoc3BinaryParser(unittest.TestCase):
             ("inf_canvas", build_moc3(canvas=(float("inf"), 0.5, 0.5, 2.0, 2.0, 0))),
         ]
         (self.dir / "tex.png").write_bytes(png_header(512, 512))
+        moc = self.dir / "bad_case.moc3"
+        model = self.dir / "bad_case.model3.json"
+        dump_json(model, {"FileReferences": {"Moc": moc.name, "Textures": ["tex.png"]}})
         for name, payload in bad_cases:
             with self.subTest(case=name):
-                moc = self.dir / f"{name}.moc3"
                 moc.write_bytes(payload)
                 with self.assertRaises(ValueError):
                     audit_model.parse_moc3(moc)
-                model = self.dir / f"{name}.model3.json"
-                dump_json(model, {"FileReferences": {"Moc": moc.name, "Textures": ["tex.png"]}})
                 code, out_json, stderr = run_main_capture([str(model), "--no-vts"])
                 self.assertEqual(code, 2)
                 self.assertEqual(stderr, "")
@@ -148,9 +165,9 @@ class TestMoc3BinaryParser(unittest.TestCase):
 
 class TestDefensiveSchemasAndFuzz(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"fuzz_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "A.moc3").write_bytes(build_moc3())
         (self.dir / "tex.png").write_bytes(png_header(1024, 1024))
 
@@ -180,11 +197,11 @@ class TestDefensiveSchemasAndFuzz(unittest.TestCase):
                 "Groups": ["not_dict", {"Target": 5}, {"Target": "Parameter", "Name": None, "Ids": "bad"}],
             },
         ]
+        hostile_model = self.dir / "hostile.model3.json"
         for idx, payload in enumerate(hostile_models):
             with self.subTest(idx=idx):
-                model = self.dir / f"hostile_{idx}.model3.json"
-                dump_json(model, payload)
-                code, out_json, stderr = run_main_capture([str(model), "--no-vts"])
+                dump_json(hostile_model, payload)
+                code, out_json, stderr = run_main_capture([str(hostile_model), "--no-vts"])
                 self.assertEqual(code, 2)
                 self.assertEqual(stderr, "")
                 self.assertTrue(out_json["errors"])
@@ -230,6 +247,7 @@ class TestDefensiveSchemasAndFuzz(unittest.TestCase):
         self.assertGreaterEqual(len(out_json["errors"]), 8)
 
     def test_nan_inf_duplicate_keys_and_cli_stdout_json_on_exit_2(self):
+        p = self.dir / "bad_json.model3.json"
         for name, raw in [
             ("nan.model3.json", '{"FileReferences": {"Moc": "A.moc3"}, "x": NaN}'),
             ("inf.model3.json", '{"FileReferences": {"Moc": "A.moc3"}, "x": Infinity}'),
@@ -239,7 +257,6 @@ class TestDefensiveSchemasAndFuzz(unittest.TestCase):
             ("badutf8.model3.json", None),
         ]:
             with self.subTest(name=name):
-                p = self.dir / name
                 if raw is None:
                     p.write_bytes(b"\xff\xfe{")
                 else:
@@ -251,8 +268,10 @@ class TestDefensiveSchemasAndFuzz(unittest.TestCase):
                 self.assertEqual(stderr, "")
                 self.assertTrue(parsed["errors"])
 
+        nan_p = self.dir / "nan.model3.json"
+        nan_p.write_text('{"FileReferences": {"Moc": "A.moc3"}, "x": NaN}', encoding="utf-8")
         proc = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT_PATH), str(self.dir / "nan.model3.json")],
+            [sys.executable, "-B", str(SCRIPT_PATH), str(nan_p)],
             capture_output=True,
             text=True,
             check=False,
@@ -274,9 +293,9 @@ class TestDefensiveSchemasAndFuzz(unittest.TestCase):
 
 class TestModelPackageAndVBridger(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.dir = Path(self.tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"pkg_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
         self.spec = self.dir / "A.model3.json"
         (self.dir / "A.moc3").write_bytes(build_moc3())
         (self.dir / "a.png").write_bytes(png_header(2048, 4096))
@@ -423,9 +442,9 @@ class TestModelPackageAndVBridger(unittest.TestCase):
 
 class TestSecurityPathContainment(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.base = Path(self.tmp.name)
+        assert _MOD_DIR is not None
+        self.base = _MOD_DIR / f"sec_{self._testMethodName}"
+        self.base.mkdir(parents=True, exist_ok=True)
         self.pkg = self.base / "pkg"
         self.outside = self.base / "outside"
         self.pkg.mkdir()
@@ -454,69 +473,118 @@ class TestSecurityPathContainment(unittest.TestCase):
         self.assertEqual(resolved, (self.pkg / "a.png").resolve())
 
     @unittest.skipUnless(sys.platform == "win32", "NTFS junctions are Windows-specific")
-    def test_ntfs_junction_rejected_in_inside_and_cli_args(self):
+    def test_ntfs_junction_workspace_allowed_and_internal_or_leaf_rejected(self):
+        nested = self.outside / "sub"
+        dump_json(nested / "avatar.vtube.json", {
+            "FileReferences": {"Model": "avatar.model3.json", "Icon": "a.png"},
+        })
+
         junc_inside = self.pkg / "junc_dir"
-        proc = subprocess.run(
-            ["cmd", "/c", "mklink", "/J", str(junc_inside), str(self.outside)],
-            capture_output=True,
-            text=True,
-            check=False,
+        junc_parent = self.base / "workspace_junc"
+        junc_leaf_model = self.base / "leaf_junc.model3.json"
+        pairs = (
+            (junc_inside, self.outside),
+            (junc_parent, self.outside),
+            (junc_leaf_model, self.outside),
         )
+        mklinks = " && ".join(f'mklink /J "{link}" "{target}"' for link, target in pairs)
+        proc = subprocess.run(mklinks, shell=True, capture_output=True, text=True, check=False)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+        for link, _ in pairs:
+            self.addCleanup(lambda p=link: os.rmdir(p) if p.exists() else None)
+
+        # Positive: ancestor workspace junction succeeds (model + .vtube.json + --before + inside())
+        nested_model = junc_parent / "sub" / "avatar.model3.json"
+        code_ok, out_ok, stderr_ok = run_main_capture([str(nested_model), "--before", str(nested_model)])
+        self.assertEqual(code_ok, 0, out_ok)
+        self.assertEqual(stderr_ok, "")
+        self.assertEqual(out_ok["errors"], [])
+        self.assertTrue(out_ok["vts"])
+        self.assertIn("comparison", out_ok)
+        self.assertEqual(audit_model.inside(junc_parent / "sub", "a.png"), (nested / "a.png").resolve())
+
+        with patch.object(Path, "is_junction", None, create=True):
+            code_311, out_311, _ = run_main_capture([str(nested_model), "--no-vts"])
+            self.assertEqual(code_311, 0, out_311)
+
+        # Negative: package-internal junction rejected by inside() and audit CLI (including Python 3.11 fallback)
         with self.assertRaises(ValueError):
             audit_model.inside(self.pkg, "junc_dir/secret.png")
+        with patch.object(Path, "is_junction", None, create=True):
+            with self.assertRaises(ValueError):
+                audit_model.inside(self.pkg, "junc_dir/secret.png")
 
-        junc_parent = self.base / "junc_pkg"
-        proc2 = subprocess.run(
-            ["cmd", "/c", "mklink", "/J", str(junc_parent), str(self.outside)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(proc2.returncode, 0, proc2.stderr)
-        code, out_json, stderr = run_main_capture([str(junc_parent / "secret.model3.json")])
-        self.assertEqual(code, 2)
-        self.assertEqual(stderr, "")
-        self.assertTrue(out_json["errors"])
+        bad_pkg_model = self.pkg / "internal_junc.model3.json"
+        dump_json(bad_pkg_model, {"FileReferences": {"Moc": "A.moc3", "Textures": ["junc_dir/secret.png"]}})
+        code_int, out_int, _ = run_main_capture([str(bad_pkg_model), "--no-vts"])
+        self.assertEqual(code_int, 2)
+        self.assertTrue(out_int["errors"])
 
-        nested_model = junc_parent / "sub" / "avatar.model3.json"
-        code_nested, out_nested, stderr_nested = run_main_capture([str(nested_model)])
-        self.assertEqual(code_nested, 2)
-        self.assertEqual(stderr_nested, "")
-        self.assertTrue(out_nested["errors"])
+        # Negative: directory or junction passed directly as leaf model or --before rejected
+        dir_model = self.base / "dir_as_file.model3.json"
+        dir_model.mkdir()
+        for bad_target in (junc_parent, junc_leaf_model, dir_model):
+            code_bad, out_bad, stderr_bad = run_main_capture([str(bad_target), "--no-vts"])
+            self.assertEqual(code_bad, 2)
+            self.assertEqual(stderr_bad, "")
+            self.assertTrue(out_bad["errors"])
+
+        with patch.object(Path, "is_junction", None, create=True):
+            code_leaf_311, out_leaf_311, _ = run_main_capture([str(junc_leaf_model), "--no-vts"])
+            self.assertEqual(code_leaf_311, 2)
+            self.assertTrue(out_leaf_311["errors"])
 
         code_before, out_before, stderr_before = run_main_capture([
             str(self.pkg / "valid.model3.json"),
             "--no-vts",
             "--before",
-            str(nested_model),
+            str(junc_leaf_model),
         ])
         self.assertEqual(code_before, 2)
         self.assertEqual(stderr_before, "")
         self.assertTrue(out_before["baseline_errors"])
         self.assertTrue(out_before["errors"])
 
-        with self.assertRaises(ValueError):
-            audit_model.inside(junc_parent / "sub", "a.png")
-
-    def test_symlink_rejected_when_supported(self):
+    def test_symlink_workspace_allowed_and_package_or_leaf_rejected_when_supported(self):
         link_file = self.pkg / "link.png"
+        ws_sym = self.base / "ws_sym"
+        link_model = self.base / "link.model3.json"
+        broken_model = self.base / "broken.model3.json"
         try:
             os.symlink(self.outside / "secret.png", link_file)
+            os.symlink(self.outside, ws_sym, target_is_directory=True)
+            os.symlink(self.outside / "secret.model3.json", link_model)
+            os.symlink(self.outside / "does_not_exist.model3.json", broken_model)
         except OSError:
             self.skipTest("OS does not allow unprivileged symlinks")
+
+        # Positive: workspace directory symlink allowed
+        code_ws, out_ws, _ = run_main_capture([str(ws_sym / "sub" / "avatar.model3.json"), "--no-vts"])
+        self.assertEqual(code_ws, 0, out_ws)
+        self.assertEqual(out_ws["errors"], [])
+
+        # Negative: package-internal file symlink rejected
         with self.assertRaises(ValueError):
             audit_model.inside(self.pkg, "link.png")
+        bad_sym_pkg = self.pkg / "internal_sym.model3.json"
+        dump_json(bad_sym_pkg, {"FileReferences": {"Moc": "A.moc3", "Textures": ["link.png"]}})
+        code_pkg, out_pkg, _ = run_main_capture([str(bad_sym_pkg), "--no-vts"])
+        self.assertEqual(code_pkg, 2)
+        self.assertTrue(out_pkg["errors"])
 
-        link_model = self.base / "link.model3.json"
-        try:
-            os.symlink(self.outside / "secret.model3.json", link_model)
-        except OSError:
-            self.skipTest("OS does not allow unprivileged symlinks")
-        code, out_json, stderr = run_main_capture([str(link_model)])
-        self.assertEqual(code, 2)
-        self.assertEqual(stderr, "")
-        self.assertTrue(out_json["errors"])
+        # Negative: valid and broken leaf symlinks rejected as model and --before
+        for bad_leaf in (link_model, broken_model):
+            code, out_json, stderr = run_main_capture([str(bad_leaf), "--no-vts"])
+            self.assertEqual(code, 2)
+            self.assertEqual(stderr, "")
+            self.assertTrue(out_json["errors"])
+
+            code_b, out_b, _ = run_main_capture([
+                str(self.pkg / "valid.model3.json"), "--no-vts", "--before", str(bad_leaf),
+            ])
+            self.assertEqual(code_b, 2)
+            self.assertTrue(out_b["baseline_errors"])
+            self.assertTrue(out_b["errors"])
 
 
 if __name__ == "__main__":

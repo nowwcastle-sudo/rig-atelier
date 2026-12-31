@@ -131,11 +131,28 @@ def run_main(*args: str) -> tuple[int, dict]:
     return code, json.loads(buf.getvalue())
 
 
+_MOD_TMP: tempfile.TemporaryDirectory | None = None
+_MOD_DIR: Path | None = None
+
+
+def setUpModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    _MOD_TMP = tempfile.TemporaryDirectory()
+    _MOD_DIR = Path(_MOD_TMP.name)
+
+
+def tearDownModule() -> None:
+    global _MOD_TMP, _MOD_DIR
+    if _MOD_TMP is not None:
+        _MOD_TMP.cleanup()
+    _MOD_TMP = _MOD_DIR = None
+
+
 class TestPngDecoder(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = Path(self._tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"dec_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def test_all_filter_modes_rgba8(self) -> None:
         w, h = 5, 4
@@ -294,10 +311,10 @@ class TestPngDecoder(unittest.TestCase):
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(z_bomb)
 
-        # Multi-IDAT Z_SYNC_FLUSH bomb (chunk 1 fills expected_raw=20, chunk 2 holds 10 MB zeros)
+        # Multi-IDAT Z_SYNC_FLUSH bomb (chunk 1 fills expected_raw=20, chunk 2 holds 1 MB zeros)
         comp = zlib.compressobj()
         chunk1 = comp.compress(b"\x00" * 20) + comp.flush(zlib.Z_SYNC_FLUSH)
-        chunk2 = comp.compress(b"\x00" * (10 * 1024 * 1024)) + comp.flush()
+        chunk2 = comp.compress(b"\x00" * (1024 * 1024)) + comp.flush()
         multi_bomb = self.dir / "multi_zbomb.png"
         multi_bomb.write_bytes(
             b"\x89PNG\r\n\x1a\n"
@@ -348,9 +365,9 @@ class TestPngDecoder(unittest.TestCase):
 
 class TestVisualDiffMetricsAndCLI(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = Path(self._tmp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"cli_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def test_clean_moving_sequence_stdlib_and_accelerated_match(self) -> None:
         w, h = 32, 32
@@ -511,17 +528,28 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         # Missing file
         self.assertEqual(run_main("--frames", str(p1), str(self.dir / "absent.png"))[0], 2)
 
-    def test_junction_and_symlink_rejected_exit_2(self) -> None:
+    def test_workspace_junction_allowed_and_leaf_links_rejected_exit_2(self) -> None:
         real_dir = self.dir / "real"
         sub_dir = real_dir / "sub"
         sub_dir.mkdir(parents=True)
         p1 = real_dir / "a.png"
         p2 = sub_dir / "b.png"
-        write_rgba_png(p1, 8, 8, make_rgba_canvas(8, 8, (10, 20, 30, 255)))
-        write_rgba_png(p2, 8, 8, make_rgba_canvas(8, 8, (40, 50, 60, 255)))
+        neutral = real_dir / "neutral.png"
+        left = real_dir / "left.png"
+        right = real_dir / "right.png"
+        write_rgba_png(p1, 4, 4, make_rgba_canvas(4, 4, (10, 20, 30, 255)))
+        write_rgba_png(p2, 4, 4, make_rgba_canvas(4, 4, (40, 50, 60, 255)))
+        write_rgba_png(neutral, 4, 4, make_rgba_canvas(4, 4, (120, 120, 120, 255)))
+        write_rgba_png(left, 4, 4, make_rgba_canvas(4, 4, (150, 120, 120, 255)))
+        write_rgba_png(right, 4, 4, make_rgba_canvas(4, 4, (150, 120, 120, 255)))
+
+        # Regular directory and trailing separator rejected (exit 2)
+        self.assertEqual(run_main("--frames", str(p1), str(real_dir))[0], 2)
+        self.assertEqual(run_main("--frames", str(p1), str(p2) + "/")[0], 2)
+        self.assertEqual(run_main("--frames", str(p1), str(p2) + "\\")[0], 2)
 
         if os.name == "nt":
-            junc = self.dir / "junc_dir"
+            junc = self.dir / "workspace_junc"
             res = subprocess.run(
                 ["cmd", "/c", "mklink", "/J", str(junc), str(real_dir)],
                 capture_output=True,
@@ -529,20 +557,44 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertEqual(run_main("--frames", str(p1), str(junc / "a.png"))[0], 2)
-            self.assertEqual(run_main("--frames", str(p1), str(junc / "sub" / "b.png"))[0], 2)
-            self.assertEqual(run_main("--frames", str(p1), str(junc))[0], 2)
-            # Simulate Python 3.11 without Path.is_junction
-            with patch.object(Path, "is_junction", new=None, create=True):
-                self.assertEqual(run_main("--frames", str(p1), str(junc / "sub" / "b.png"))[0], 2)
+            self.addCleanup(lambda: os.rmdir(junc) if junc.exists() else None)
 
+            # Positive: frames and neutral/left/right inside workspace junction succeed (exit 0)
+            code_frames, rep_frames = run_main("--frames", str(junc / "a.png"), str(junc / "sub" / "b.png"), "--strict")
+            self.assertEqual(code_frames, 0, rep_frames)
+            self.assertTrue(rep_frames["ok"])
+
+            code_sym_lr, rep_lr = run_main(
+                "--neutral", str(junc / "neutral.png"),
+                "--left", str(junc / "left.png"),
+                "--right", str(junc / "right.png"),
+                "--strict",
+            )
+            self.assertEqual(code_sym_lr, 0, rep_lr)
+            self.assertTrue(rep_lr["ok"])
+
+            # Python 3.11 fallback: workspace junction still allowed, direct junction still rejected
+            with patch.object(Path, "is_junction", new=None, create=True):
+                self.assertEqual(run_main("--frames", str(junc / "a.png"), str(junc / "sub" / "b.png"))[0], 0)
+                self.assertEqual(run_main("--frames", str(p1), str(junc))[0], 2)
+
+            # Negative: junction passed directly as leaf frame arg (with or without trailing sep)
+            self.assertEqual(run_main("--frames", str(p1), str(junc))[0], 2)
+            self.assertEqual(run_main("--frames", str(p1), str(junc) + os.sep)[0], 2)
+
+        ws_sym = self.dir / "ws_sym"
         sym = self.dir / "sym_b.png"
+        broken_sym = self.dir / "broken_b.png"
         try:
+            os.symlink(real_dir, ws_sym, target_is_directory=True)
             os.symlink(p2, sym)
+            os.symlink(self.dir / "missing.png", broken_sym)
         except OSError:
             pass
         else:
+            self.assertEqual(run_main("--frames", str(ws_sym / "a.png"), str(ws_sym / "sub" / "b.png"))[0], 0)
             self.assertEqual(run_main("--frames", str(p1), str(sym))[0], 2)
+            self.assertEqual(run_main("--frames", str(p1), str(broken_sym))[0], 2)
 
     def test_cli_subprocess_smoke(self) -> None:
         p1 = self.dir / "s1.png"

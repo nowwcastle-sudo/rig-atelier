@@ -47,7 +47,33 @@ def make_junction(link: Path, target: Path) -> None:
 
 def remove_junction(link: Path) -> None:
     if os.name == "nt" and link.exists():
-        subprocess.run(["cmd", "/c", "rmdir", str(link)], capture_output=True)
+        os.rmdir(link)
+
+
+_MOD_TMP: tempfile.TemporaryDirectory | None = None
+_MOD_DIR: Path | None = None
+_MOD_REAL: Path | None = None
+_MOD_JUNC: Path | None = None
+
+
+def setUpModule() -> None:
+    global _MOD_TMP, _MOD_DIR, _MOD_REAL, _MOD_JUNC
+    _MOD_TMP = tempfile.TemporaryDirectory()
+    _MOD_DIR = Path(_MOD_TMP.name)
+    _MOD_REAL = _MOD_DIR / "shared_real"
+    _MOD_REAL.mkdir()
+    if os.name == "nt":
+        _MOD_JUNC = _MOD_DIR / "shared_junc"
+        make_junction(_MOD_JUNC, _MOD_REAL)
+
+
+def tearDownModule() -> None:
+    global _MOD_TMP, _MOD_DIR, _MOD_REAL, _MOD_JUNC
+    if _MOD_JUNC is not None:
+        remove_junction(_MOD_JUNC)
+    if _MOD_TMP is not None:
+        _MOD_TMP.cleanup()
+    _MOD_TMP = _MOD_DIR = _MOD_REAL = _MOD_JUNC = None
 
 
 def ws_server_frame(opcode: int, payload: bytes, *, fin: bool = True, rsv: int = 0, masked: bool = False) -> bytes:
@@ -143,9 +169,9 @@ def start_ws_server(handler):
 
 class PlanPosesTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.dir = Path(self.temp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"plan_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def test_non_object_inventory_and_duplicate_keys_rejected(self):
         with self.assertRaisesRegex(ValueError, "inventory"):
@@ -256,8 +282,26 @@ class PlanPosesTests(unittest.TestCase):
         self.assertIn("ParamEyeBallX", written[0])
         self.assertIn("ParamEyeLOpen", written[0])
 
-        # Refuse overwrite on existing --out
+        # Refuse overwrite on existing --out by default
         with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out)]), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(planner.main(), 2)
+
+        # --force and -f atomically overwrite existing regular --out without leaving temp files
+        out.write_text('{"stale": true}', encoding="utf-8")
+        for flag in ("--force", "-f"):
+            with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out), flag]), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(planner.main(), 0)
+            overwritten = json.loads(out.read_text(encoding="utf-8"))
+            self.assertIsInstance(overwritten, list)
+            self.assertIn("ParamJawOpen", overwritten[0])
+        self.assertEqual([p.name for p in self.dir.glob("*.tmp")], [])
+
+        # --force refuses directory, junction, and symlink --out targets (exit 2)
+        out_dir_target = self.dir / "existing_dir"
+        out_dir_target.mkdir()
+        with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out_dir_target), "--force"]), \
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(planner.main(), 2)
 
@@ -266,56 +310,109 @@ class PlanPosesTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 planner.inside(self.dir, bad_ref)
 
-    def test_junction_and_symlink_rejection(self):
+    def test_workspace_junction_allowed_and_internal_or_leaf_rejected(self):
         cdi = self.dir / "char.cdi3.json"
         dump_json(cdi, {"Parameters": [{"Id": "ParamAngleX"}, {"Id": "ParamMouthOpenY"}]})
+        ext_dir = self.dir / "ext"
+        nested = ext_dir / "nested"
+        nested.mkdir(parents=True)
+        (nested / "hidden.cdi3.json").write_text(cdi.read_text(encoding="utf-8"), encoding="utf-8")
+        (nested / "map.json").write_text('{"yaw":"ParamAngleX"}', encoding="utf-8")
+        dump_json(nested / "nested.model3.json", {"FileReferences": {"DisplayInfo": "hidden.cdi3.json"}})
+
         if os.name == "nt":
-            ext_dir = self.dir / "ext"
-            nested = ext_dir / "nested"
-            nested.mkdir(parents=True)
-            (nested / "hidden.cdi3.json").write_text(cdi.read_text(encoding="utf-8"), encoding="utf-8")
-            (nested / "map.json").write_text('{"yaw":"ParamAngleX"}', encoding="utf-8")
             junc = self.dir / "linked_dir"
             make_junction(junc, ext_dir)
             self.addCleanup(remove_junction, junc)
 
-            # Python 3.11 fallback: _is_link still detects junction when is_junction() returns False
+            # Python 3.11 fallback: _is_link still detects junction when Path.is_junction is absent/False
             with patch.object(Path, "is_junction", return_value=False):
                 self.assertTrue(planner._is_link(junc))
+            with patch.object(Path, "is_junction", None, create=True):
+                self.assertTrue(planner._is_link(junc))
 
-            # Junction in DisplayInfo reference rejected
+            # Positive: workspace junction parent succeeds for inventory, .model3.json, --map, --out, and --force/-f
+            inv_j = planner.load_inventory(junc / "nested" / "hidden.cdi3.json")
+            self.assertIn("ParamAngleX", inv_j["bounds"])
+            junc_out = junc / "nested" / "out_junc.json"
+            with patch.object(planner.sys, "argv", [
+                "plan_poses", str(junc / "nested" / "nested.model3.json"),
+                "--map", str(junc / "nested" / "map.json"),
+                "--out", str(junc_out),
+            ]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(planner.main(), 0)
+            with patch.object(planner.sys, "argv", [
+                "plan_poses", str(junc / "nested" / "hidden.cdi3.json"),
+                "--out", str(junc_out),
+            ]), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(planner.main(), 2)
+            for flag in ("--force", "-f"):
+                with patch.object(planner.sys, "argv", [
+                    "plan_poses", str(junc / "nested" / "hidden.cdi3.json"),
+                    "--out", str(junc_out), flag,
+                ]), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(planner.main(), 0)
+
+            # Negative: package-internal junction in DisplayInfo rejected (native + Python 3.11 fallback)
             model = self.dir / "junc.model3.json"
             dump_json(model, {"FileReferences": {"DisplayInfo": "linked_dir/nested/hidden.cdi3.json"}})
             with self.assertRaises(ValueError):
                 planner.load_inventory(model)
-
-            # 2-level ancestor junction rejected for input, --map, and --out
-            with self.assertRaises(ValueError):
-                planner.load_inventory(junc / "nested" / "hidden.cdi3.json")
-            with patch.object(planner.sys, "argv", [
-                "plan_poses", str(cdi), "--map", str(junc / "nested" / "map.json"),
-                "--out", str(self.dir / "m_out.json"),
-            ]), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(planner.main(), 2)
-            with patch.object(planner.sys, "argv", [
-                "plan_poses", str(cdi), "--out", str(junc / "nested" / "out.json"),
-            ]), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(planner.main(), 2)
-
-        # macOS system symlink exemption (/var, /tmp, /etc)
-        from pathlib import PurePosixPath
-
-        class PosixLinkPath(PurePosixPath):
-            def is_symlink(self):
-                return str(self) == "/var"
-
-        with patch.object(planner.sys, "platform", "darwin"), \
-                patch.object(planner, "Path", PosixLinkPath), \
-                patch.object(planner.os.path, "abspath", side_effect=lambda p: str(p)):
-            planner._reject_links(PosixLinkPath("/var/folders/test.json"))
-            with patch.object(PosixLinkPath, "is_symlink", lambda self: str(self) == "/var/folders/evil"):
+            with patch.object(Path, "is_junction", None, create=True):
                 with self.assertRaises(ValueError):
-                    planner._reject_links(PosixLinkPath("/var/folders/evil/test.json"))
+                    planner.load_inventory(model)
+
+            # Negative: direct junction passed as leaf inventory, --map, or --out (with/without --force) rejected
+            with self.assertRaises(ValueError):
+                planner.load_inventory(junc)
+            for argv in (
+                ["plan_poses", str(junc), "--out", str(self.dir / "bad_in.json")],
+                ["plan_poses", str(cdi), "--map", str(junc), "--out", str(self.dir / "bad_map.json")],
+                ["plan_poses", str(cdi), "--out", str(junc)],
+                ["plan_poses", str(cdi), "--out", str(junc), "--force"],
+            ):
+                with patch.object(planner.sys, "argv", argv), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(planner.main(), 2)
+
+        # Symlink checks when OS allows unprivileged symlinks
+        ws_sym = self.dir / "ws_sym"
+        sym_in = self.dir / "sym_in.cdi3.json"
+        sym_out = self.dir / "sym_out.json"
+        broken_sym = self.dir / "broken_out.json"
+        pkg_sym = self.dir / "pkg_sym.cdi3.json"
+        try:
+            os.symlink(ext_dir, ws_sym, target_is_directory=True)
+            os.symlink(cdi, sym_in)
+            os.symlink(nested / "map.json", sym_out)
+            os.symlink(self.dir / "missing.json", broken_sym)
+            os.symlink(nested / "hidden.cdi3.json", pkg_sym)
+        except OSError:
+            pass
+        else:
+            # Positive workspace symlink
+            with patch.object(planner.sys, "argv", [
+                "plan_poses", str(ws_sym / "nested" / "hidden.cdi3.json"),
+                "--out", str(ws_sym / "nested" / "sym_ws_out.json"),
+            ]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(planner.main(), 0)
+
+            # Negative package-internal symlink
+            bad_model = self.dir / "sym_pkg.model3.json"
+            dump_json(bad_model, {"FileReferences": {"DisplayInfo": "pkg_sym.cdi3.json"}})
+            with self.assertRaises(ValueError):
+                planner.load_inventory(bad_model)
+
+            # Negative leaf symlinks (inventory, --out, --out --force, broken --out --force)
+            for argv in (
+                ["plan_poses", str(sym_in), "--out", str(self.dir / "x1.json")],
+                ["plan_poses", str(cdi), "--out", str(sym_out)],
+                ["plan_poses", str(cdi), "--out", str(sym_out), "--force"],
+                ["plan_poses", str(cdi), "--out", str(broken_sym), "--force"],
+            ):
+                with patch.object(planner.sys, "argv", argv), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(planner.main(), 2)
 
     def test_inside_relative_root_and_non_list_model3_fields(self):
         sub = self.dir / "rel_pkg"
@@ -353,9 +450,9 @@ class PlanPosesTests(unittest.TestCase):
 
 class CubismPoseUnitTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.dir = Path(self.temp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"unit_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
         self.path = (self.dir / "fixture.cmo3").resolve()
         self.path.write_bytes(b"cmo3-stub")
         self.values = {"Turn": 2.0, "Jaw": 0.0, "Light": 0.5}
@@ -499,54 +596,94 @@ class CubismPoseUnitTests(unittest.TestCase):
         if os.name == "posix":
             self.assertEqual(tok_file.stat().st_mode & 0o777, 0o600)
 
+        assert _MOD_REAL is not None
+        target = _MOD_REAL / "unit_nested"
+        nested = target / "nested"
+        nested.mkdir(parents=True, exist_ok=True)
+        (nested / "model.cmo3").write_bytes(b"cmo3")
+        (nested / "poses.json").write_text('[{"Turn": 1}]', encoding="utf-8")
+
+        # Direct regular directory rejected as poses, token_file, or model
+        with self.assertRaisesRegex(client.CheckError, "regular file"):
+            client.read_poses(target)
+        for argv in (
+            ["cubism_pose", str(target)],
+            ["cubism_pose", str(target), "--runtime", "vts"],
+            ["cubism_pose", str(self.path), "--token-file", str(target)],
+        ):
+            with patch.object(client.sys, "argv", argv), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(client.main(), 2)
+
         if os.name == "nt":
-            target = self.dir / "real_dir"
-            nested = target / "nested"
-            nested.mkdir(parents=True)
-            (nested / "model.cmo3").write_bytes(b"cmo3")
-            (nested / "poses.json").write_text('[{"Turn": 1}]', encoding="utf-8")
-            junc = self.dir / "junc_dir"
-            make_junction(junc, target)
-            self.addCleanup(remove_junction, junc)
+            assert _MOD_JUNC is not None
+            junc = _MOD_JUNC
+            junc_sub = junc / "unit_nested"
 
             # Python 3.11 fallback check
             with patch.object(Path, "is_junction", return_value=False):
                 self.assertTrue(client._is_link(junc))
+            with patch.object(Path, "is_junction", None, create=True):
+                self.assertTrue(client._is_link(junc))
 
-            # 2-level ancestor junction rejected for token_file, model, and poses
+            # Positive: workspace junction parent allowed for token cache and poses
+            client.save_token_cache(junc_sub / "nested" / "tok.json", "cubism", "junc-tok")
+            self.assertEqual(client.load_token_cache(junc_sub / "nested" / "tok.json"), {"cubism": "junc-tok"})
+            self.assertEqual(client.read_poses(junc_sub / "nested" / "poses.json"), [{"Turn": 1.0}])
+
+            with patch.object(Path, "is_junction", None, create=True):
+                self.assertEqual(client.read_poses(junc_sub / "nested" / "poses.json"), [{"Turn": 1.0}])
+
+            # Negative: direct junction as leaf token_file, model, vts target, or poses rejected
             with self.assertRaisesRegex(client.CheckError, "junction"):
-                client.save_token_cache(junc / "nested" / "tok.json", "cubism", "abc")
+                client.save_token_cache(junc, "cubism", "abc")
             with self.assertRaisesRegex(client.CheckError, "junction"):
-                client.read_poses(junc / "nested" / "poses.json")
+                client.read_poses(junc)
             for argv in (
-                ["cubism_pose", str(junc / "nested" / "model.cmo3")],
-                ["cubism_pose", str(self.path), "--token-file", str(junc / "nested" / "tok.json")],
+                ["cubism_pose", str(junc)],
+                ["cubism_pose", str(junc), "--runtime", "vts"],
+                ["cubism_pose", str(self.path), "--token-file", str(junc)],
             ):
                 with patch.object(client.sys, "argv", argv), \
                         contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(client.main(), 2)
 
-        # macOS system symlink exemption (/var, /tmp, /etc)
-        from pathlib import PurePosixPath
-
-        class PosixLinkPath(PurePosixPath):
-            def is_symlink(self):
-                return str(self) == "/var"
-
-        with patch.object(client.sys, "platform", "darwin"), \
-                patch.object(client, "Path", PosixLinkPath), \
-                patch.object(client.os.path, "abspath", side_effect=lambda p: str(p)):
-            client._reject_links(PosixLinkPath("/var/folders/tokens.json"))
-            with patch.object(PosixLinkPath, "is_symlink", lambda self: str(self) == "/var/folders/evil"):
-                with self.assertRaises(client.CheckError):
-                    client._reject_links(PosixLinkPath("/var/folders/evil/tokens.json"))
+        # Leaf symlink / broken symlink checks when OS supports symlinks
+        ws_sym = self.dir / "ws_sym"
+        sym_cmo3 = self.dir / "sym.cmo3"
+        broken_cmo3 = self.dir / "broken.cmo3"
+        sym_poses = self.dir / "sym_poses.json"
+        sym_tok = self.dir / "sym_tok.json"
+        try:
+            os.symlink(target, ws_sym, target_is_directory=True)
+            os.symlink(self.path, sym_cmo3)
+            os.symlink(self.dir / "missing.cmo3", broken_cmo3)
+            os.symlink(nested / "poses.json", sym_poses)
+            os.symlink(tok_file, sym_tok)
+        except OSError:
+            pass
+        else:
+            self.assertEqual(client.read_poses(ws_sym / "nested" / "poses.json"), [{"Turn": 1.0}])
+            with self.assertRaises(client.CheckError):
+                client.read_poses(sym_poses)
+            with self.assertRaises(client.CheckError):
+                client.save_token_cache(sym_tok, "cubism", "abc")
+            for argv in (
+                ["cubism_pose", str(sym_cmo3)],
+                ["cubism_pose", str(broken_cmo3)],
+                ["cubism_pose", str(broken_cmo3), "--runtime", "vts"],
+                ["cubism_pose", str(self.path), "--token-file", str(sym_tok)],
+            ):
+                with patch.object(client.sys, "argv", argv), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(client.main(), 2)
 
 
 class RFC6455AndLoopbackE2ETests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.dir = Path(self.temp.name)
+        assert _MOD_DIR is not None
+        self.dir = _MOD_DIR / f"e2e_{self._testMethodName}"
+        self.dir.mkdir(parents=True, exist_ok=True)
 
     def test_handshake_leftover_and_interleaved_ping_pong_fragments(self):
         received_pongs: list[bytes] = []
@@ -698,6 +835,7 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             "--hold-ms", "20", "--wait", "5", "--token-file", str(tok_file),
         ]
         with patch.object(client.sys, "argv", argv), \
+                patch.object(client.time, "sleep"), \
                 contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
             rc = client.main()
         self.assertEqual(rc, 0, err_buf.getvalue())
@@ -807,6 +945,7 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             "--token-file", str(tok_file),
         ]
         with patch.object(client.sys, "argv", argv), \
+                patch.object(client.time, "sleep"), \
                 contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
             rc = client.main()
         self.assertEqual(rc, 0, err_buf.getvalue())
@@ -839,6 +978,125 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             json.loads(tok_file.read_text(encoding="utf-8")),
             {"cubism": "keep-cub", "vts": "fresh-vts-token-777"},
         )
+
+    def test_workspace_junction_cubism_and_vts_e2e(self):
+        assert _MOD_REAL is not None
+        real_ws = _MOD_REAL / "e2e_ws"
+        real_ws.mkdir(parents=True, exist_ok=True)
+        cmo3 = (real_ws / "avatar.cmo3").resolve()
+        cmo3.write_bytes(b"cmo3")
+        vtube = real_ws / "avatar.vtube.json"
+        vtube.write_text("{}", encoding="utf-8")
+        poses_file = real_ws / "poses.json"
+        dump_json(poses_file, [{"ParamAngleX": 15.0}])
+        tok_file = real_ws / "tokens.json"
+        dump_json(tok_file, {"cubism": "tok-c", "vts": "tok-v"})
+
+        if os.name == "nt":
+            assert _MOD_JUNC is not None
+            ws_link = _MOD_JUNC / "e2e_ws"
+        else:
+            ws_link = self.dir / "ws_sym"
+            try:
+                os.symlink(real_ws, ws_link, target_is_directory=True)
+            except OSError:
+                self.skipTest("OS does not allow unprivileged symlinks")
+
+        cub_params = {"ParamAngleX": 0.0}
+        vts_params = {"ParamAngleX": 0.0}
+
+        def handler(conn: socket.socket, req: bytes):
+            accept = ws_accept_key(req)
+            conn.sendall(
+                (
+                    "HTTP/1.1 101 Switching Protocols\r\n"
+                    "Upgrade: websocket\r\n"
+                    "Connection: Upgrade\r\n"
+                    f"Sec-WebSocket-Accept: {accept}\r\n\r\n"
+                ).encode("ascii")
+            )
+            while True:
+                try:
+                    _, op, payload = ws_read_client_frame(conn)
+                except EOFError:
+                    break
+                if op == 0x8:
+                    conn.sendall(ws_server_frame(0x8, b"\x03\xe8"))
+                    break
+                if op != 0x1:
+                    continue
+                msg = json.loads(payload.decode("utf-8"))
+                if "Method" in msg:
+                    method = msg["Method"]
+                    rid = msg["RequestId"]
+                    data = msg.get("Data") or {}
+                    rdata: dict = {}
+                    if method == "RegisterPlugin":
+                        rdata = {"Token": "tok-c"}
+                    elif method == "GetIsApproval":
+                        rdata = {"Result": True}
+                    elif method == "GetCurrentEditMode":
+                        rdata = {"EditMode": "Modeling"}
+                    elif method == "GetCurrentModelUID":
+                        rdata = {"ModelUID": "uid-junc"}
+                    elif method == "GetDocuments":
+                        # Server reports canonical path while CLI passes junction path
+                        rdata = {"ModelingDocuments": [{"DocumentFilePath": str(cmo3), "Views": [{"ModelUID": "uid-junc"}]}]}
+                    elif method == "GetParameters":
+                        rdata = {"Parameters": [{"Id": "ParamAngleX", "Min": -30.0, "Max": 30.0, "Default": 0.0}]}
+                    elif method == "GetParameterValues":
+                        rdata = {"Parameters": [{"Id": "ParamAngleX", "Value": cub_params["ParamAngleX"]}]}
+                    elif method == "SetParameterValues":
+                        for row in data["Parameters"]:
+                            cub_params[row["Id"]] = float(row["Value"])
+                    elif method == "ClearParameterValues":
+                        cub_params["ParamAngleX"] = 0.0
+                    conn.sendall(ws_server_frame(0x1, json.dumps({
+                        "RequestId": rid, "Type": "Response", "Method": method, "Data": rdata
+                    }).encode("utf-8")))
+                else:
+                    rid = msg["requestID"]
+                    mtype = msg["messageType"]
+                    rdata = {}
+                    if mtype == "AuthenticationRequest":
+                        rdata = {"authenticated": True}
+                    elif mtype == "Live2DParameterListRequest":
+                        rdata = {
+                            "modelLoaded": True,
+                            "modelName": "JuncVTS",
+                            "modelID": "j-1",
+                            "parameters": [{"name": "ParamAngleX", "min": -30.0, "max": 30.0, "defaultValue": 0.0, "value": vts_params["ParamAngleX"]}],
+                        }
+                    elif mtype == "InjectParameterDataRequest":
+                        for row in (msg.get("data") or {}).get("parameterValues", []):
+                            vts_params[row["id"]] = float(row["value"])
+                    conn.sendall(ws_server_frame(0x1, json.dumps({
+                        "apiName": "VTubeStudioPublicAPI",
+                        "apiVersion": "1.0",
+                        "requestID": rid,
+                        "messageType": mtype[:-7] + "Response",
+                        "data": rdata,
+                    }).encode("utf-8")))
+
+        port, stop = start_ws_server(handler)
+        self.addCleanup(stop)
+
+        for runtime, target_file in (("cubism", ws_link / "avatar.cmo3"), ("vts", ws_link / "avatar.vtube.json")):
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            argv = [
+                "cubism_pose", str(target_file),
+                "--runtime", runtime, "--poses", str(ws_link / "poses.json"),
+                "--port", str(port), "--hold-ms", "20", "--token-file", str(ws_link / "tokens.json"),
+            ]
+            with patch.object(client.sys, "argv", argv), \
+                    patch.object(client.time, "sleep"), \
+                    contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+                rc = client.main()
+            self.assertEqual(rc, 0, f"{runtime}: {err_buf.getvalue()}")
+            rep = json.loads(out_buf.getvalue())
+            self.assertTrue(rep["restored"])
+            self.assertEqual(rep["runtime"], runtime)
 
 
 if __name__ == "__main__":

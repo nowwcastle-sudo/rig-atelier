@@ -40,8 +40,8 @@ class VisualDiffError(ValueError):
 def _is_link_or_junction(path: Path) -> bool:
     if path.is_symlink():
         return True
-    is_junction = getattr(path, "is_junction", None)
-    if callable(is_junction) and is_junction():
+    is_junc = getattr(path, "is_junction", None)
+    if callable(is_junc) and is_junc():
         return True
     try:
         st = os.lstat(path)
@@ -49,34 +49,38 @@ def _is_link_or_junction(path: Path) -> bool:
         return False
     if stat.S_ISLNK(st.st_mode):
         return True
-    reparse_tag = getattr(st, "st_reparse_tag", 0)
-    if reparse_tag in (
-        getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003),
-        getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C),
-    ):
-        return True
-    reparse_attr = getattr(st, "st_file_attributes", 0)
-    return bool(reparse_attr & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400))
+    if sys.platform == "win32" or os.name == "nt":
+        reparse_tag = getattr(st, "st_reparse_tag", 0)
+        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
+        if reparse_tag in (mount_tag, symlink_tag):
+            return True
+        if not callable(is_junc) and reparse_tag == 0:
+            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
+    return False
 
 
 def validate_input_path(raw_path: str | Path) -> Path:
-    """Validate that an input path exists, is a regular file, and has no symlink/junction components."""
+    """Validate that an input leaf path exists, is a regular file, and is not a symlink/junction."""
+    if isinstance(raw_path, str):
+        if not raw_path or "\x00" in raw_path:
+            raise VisualDiffError(f"Invalid input path: {raw_path!r}")
+        anchor = Path(raw_path).anchor
+        if len(raw_path) > len(anchor) and raw_path.endswith(("/", "\\")):
+            raise VisualDiffError(f"Input path must be a regular file, not a directory path: {raw_path}")
     path = Path(raw_path)
-    abs_path = Path(os.path.abspath(path))
-    for candidate in (abs_path, *abs_path.parents):
-        if sys.platform == "darwin" and str(candidate) in ("/var", "/tmp", "/etc"):
-            continue
-        if _is_link_or_junction(candidate):
-            raise VisualDiffError(f"Rejected symlink or junction path: {raw_path}")
+    if _is_link_or_junction(path):
+        raise VisualDiffError(f"Rejected symlink or junction path: {raw_path}")
     try:
-        st = os.lstat(abs_path)
+        st = os.lstat(path)
     except OSError as exc:
         raise VisualDiffError(f"Cannot access input file {raw_path}: {exc}") from exc
     if not stat.S_ISREG(st.st_mode):
         raise VisualDiffError(f"Input path is not a regular file: {raw_path}")
     if st.st_size > MAX_PNG_BYTES:
         raise VisualDiffError(f"PNG file exceeds {MAX_PNG_BYTES} byte limit: {raw_path}")
-    return abs_path
+    return path.resolve()
 
 
 def _unfilter_scanlines(

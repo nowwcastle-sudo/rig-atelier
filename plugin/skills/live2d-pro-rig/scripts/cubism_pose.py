@@ -10,8 +10,10 @@ import math
 import os
 import secrets
 import socket
+import stat
 import struct
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -61,36 +63,45 @@ def _loads_strict(text: str) -> Any:
 
 
 def _is_link(path: Path) -> bool:
-    if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+    if path.is_symlink():
         return True
-    if os.name == "nt":
-        try:
-            st = os.lstat(path)
-            if getattr(st, "st_reparse_tag", 0) != 0:
-                return True
-            if getattr(st, "st_file_attributes", 0) & 0x0400:
-                return True
-        except OSError:
-            return False
+    is_junc = getattr(path, "is_junction", None)
+    if callable(is_junc) and is_junc():
+        return True
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    if sys.platform == "win32" or os.name == "nt":
+        reparse_tag = getattr(st, "st_reparse_tag", 0)
+        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
+        if reparse_tag in (mount_tag, symlink_tag):
+            return True
+        if not callable(is_junc) and reparse_tag == 0:
+            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
     return False
 
 
-def _reject_links(path: Path) -> None:
-    abs_path = Path(os.path.abspath(path))
-    for p in (abs_path, *abs_path.parents):
-        if sys.platform == "darwin" and str(p) in ("/var", "/tmp", "/etc"):
-            continue
-        if _is_link(p):
-            raise CheckError(f"Symlink or junction path is not allowed: {p}")
+def _check_leaf_file(path: Path, *, must_exist: bool = True, label: str = "Target path") -> None:
+    if _is_link(path):
+        raise CheckError(f"Symlink or junction path is not allowed: {path}")
+    if os.path.lexists(path):
+        st = os.lstat(path)
+        if not stat.S_ISREG(st.st_mode):
+            raise CheckError(f"{label} must be a regular file: {path}")
+    elif must_exist:
+        raise CheckError(f"{label} not found: {path}")
 
 
 def read_poses(path: Path | None) -> list[Values]:
     if path is None:
         return []
-    _reject_links(path)
-    if not path.is_file():
-        raise CheckError(f"Poses file not found: {path}")
-    if path.stat().st_size > 1_000_000:
+    _check_leaf_file(path, must_exist=True, label="Poses file")
+    if os.lstat(path).st_size > 1_000_000:
         raise CheckError("Poses JSON must be <= 1 MB.")
     raw = _loads_strict(path.read_text(encoding="utf-8-sig"))
     if not isinstance(raw, list) or not 1 <= len(raw) <= 500:
@@ -103,10 +114,12 @@ def read_poses(path: Path | None) -> list[Values]:
 def load_token_cache(path: Path | None) -> dict[str, str]:
     if path is None:
         return {}
-    _reject_links(path)
-    if not path.exists():
+    if _is_link(path):
+        raise CheckError(f"Symlink or junction path is not allowed: {path}")
+    if not os.path.lexists(path):
         return {}
-    if not path.is_file() or path.stat().st_size > 65_536:
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode) or st.st_size > 65_536:
         raise CheckError("Invalid token cache file.")
     data = _loads_strict(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or any(
@@ -119,23 +132,36 @@ def load_token_cache(path: Path | None) -> dict[str, str]:
 def save_token_cache(path: Path | None, runtime: str, token: str) -> None:
     if path is None or not token:
         return
-    _reject_links(path)
-    cache = load_token_cache(path) if path.exists() else {}
+    if _is_link(path):
+        raise CheckError(f"Symlink or junction path is not allowed: {path}")
+    cache = load_token_cache(path) if os.path.lexists(path) else {}
     cache[runtime] = token
     path.parent.mkdir(parents=True, exist_ok=True)
-    _reject_links(path)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    _reject_links(tmp)
+    if not path.parent.is_dir():
+        raise CheckError("Token cache parent directory is invalid.")
+    tmp_path: Path | None = None
     try:
-        tmp.write_text(json.dumps(cache, ensure_ascii=True, indent=2), encoding="utf-8")
-        if os.name == "posix":
-            os.chmod(tmp, 0o600)
-        os.replace(tmp, path)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            if os.name == "posix":
+                os.chmod(tmp_path, 0o600)
+            handle.write(json.dumps(cache, ensure_ascii=True, indent=2))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+        tmp_path = None
         if os.name == "posix":
             os.chmod(path, 0o600)
     finally:
-        if tmp.exists() and not _is_link(tmp):
-            tmp.unlink(missing_ok=True)
+        if tmp_path is not None and not _is_link(tmp_path):
+            tmp_path.unlink(missing_ok=True)
 
 
 class RFC6455Client:
@@ -498,13 +524,14 @@ def target(call: Call, path: Path) -> str:
         raise CheckError("Switch Cubism back to Modeling mode before running.")
     uid = call("GetCurrentModelUID", {}).get("ModelUID")
     docs = call("GetDocuments", {}).get("ModelingDocuments", [])
+    resolved_path = path.resolve()
     hits = [
         d for d in docs
         if uid
         and isinstance(d, dict)
         and any(isinstance(v, dict) and v.get("ModelUID") == uid for v in d.get("Views", []))
         and d.get("DocumentFilePath")
-        and Path(d["DocumentFilePath"]).resolve() == path
+        and Path(d["DocumentFilePath"]).resolve() == resolved_path
     ]
     if not uid or len(hits) != 1:
         raise CheckError("Active Cubism view does not match the specified .cmo3 file.")
@@ -777,12 +804,12 @@ def main() -> int:
     try:
         poses = read_poses(args.poses)
         if args.token_file is not None:
-            _reject_links(args.token_file)
+            _check_leaf_file(args.token_file, must_exist=False, label="Token cache")
 
         if args.runtime == "cubism":
-            _reject_links(args.model)
+            _check_leaf_file(args.model, must_exist=True, label="Cubism model")
             path = args.model.resolve(strict=True)
-            if path.suffix.lower() != ".cmo3" or not path.is_file():
+            if path.suffix.lower() != ".cmo3":
                 raise CheckError("Cubism runtime requires an existing .cmo3 file.")
             with RFC6455Client("127.0.0.1", port, "/", open_timeout=4.0, close_timeout=2.0, max_size=MAX_WS_BYTES) as ws:
                 app = CubismClient(ws)
@@ -798,12 +825,13 @@ def main() -> int:
                     allow_idle_drift=args.allow_idle_drift,
                 )
         else:
-            _reject_links(args.model)
+            if _is_link(args.model):
+                raise CheckError(f"Symlink or junction path is not allowed: {args.model}")
             if args.model.exists():
-                resolved = args.model.resolve(strict=True)
-                if not resolved.is_file():
+                st = os.lstat(args.model)
+                if not stat.S_ISREG(st.st_mode):
                     raise CheckError("VTS target path must be a regular file.")
-                target_label = resolved.name
+                target_label = args.model.resolve(strict=True).name
             else:
                 raw_str = str(args.model)
                 if any(sep in raw_str for sep in ("/", "\\", ":")) or raw_str.lower().endswith(".json"):

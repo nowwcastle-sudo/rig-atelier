@@ -1,19 +1,32 @@
 # Rig Atelier
 
-Zero-dependency Live2D engineering automation (`v1.0.0`) for Python 3.11+ standard library only.
+Zero-dependency Live2D Pro Rigging & Engineering Automation (`v1.0.0`) for Python 3.11+ standard library only.
 
 Start with the [live2d-pro-rig skill](../plugin/skills/live2d-pro-rig/SKILL.md), or read the guides directly:
+
+## Pro Rigging Domain Guides
+- [Direction & evidence boundary](../plugin/skills/live2d-pro-rig/references/direction.md)
+- [Art direction & separation](../plugin/skills/live2d-pro-rig/references/artwork.md)
+- [Continuous head & hair volume](../plugin/skills/live2d-pro-rig/references/volume.md)
+- [Acting face, lip seal & VBridger](../plugin/skills/live2d-pro-rig/references/face.md)
+- [Contact, weight & dynamics](../plugin/skills/live2d-pro-rig/references/dynamics.md)
+- [Acting beats & recovery](../plugin/skills/live2d-pro-rig/references/acting.md)
+- [Runtime ownership & export audit](../plugin/skills/live2d-pro-rig/references/runtime.md)
+- [Paired measurements & editor probe](../plugin/skills/live2d-pro-rig/references/paired-tests.md)
+- [Editor rehearsal discipline](../plugin/skills/live2d-pro-rig/references/rehearsal.md)
+
+## Automated Engineering & CLI References
 - [PSD & model audit rules](../plugin/skills/live2d-pro-rig/references/model-psd-audit.md)
 - [Parameters, VBridger & WebSocket probing](../plugin/skills/live2d-pro-rig/references/parameters-vbridger.md)
 - [Rehearsal capture & pixel visual QA](../plugin/skills/live2d-pro-rig/references/rehearsal-visual-qa.md)
 
 ## Four Core Tools
 
-All scripts live in [`plugin/skills/live2d-pro-rig/scripts/`](../plugin/skills/live2d-pro-rig/scripts) and run offline on pure Python 3.11+ stdlib (`struct`, `zlib`, `socket`, `json`, `hashlib`). Optional Pillow/NumPy is never required.
+All scripts live in [`plugin/skills/live2d-pro-rig/scripts/`](../plugin/skills/live2d-pro-rig/scripts) and run offline on pure Python 3.11+ stdlib (`struct`, `zlib`, `socket`, `json`, `hashlib`). Optional Pillow/NumPy is never required. Ancestor workspace directories may be NTFS junctions or symlinks, while leaf target files and package-internal assets remain strictly confined and verified.
 
 1. **PSD Binary Preflight (`psd_preflight.py`)**: Parses 8-bit RGB Adobe `.psd` headers, `luni` Unicode layer names, `lsct`/`lsdk` folders, PackBits/ZIP channels, clipping bases, L/R symmetry pairs, out-of-canvas bounds, orphan pixels, and detached alpha fringes.
-2. **Model & `.moc3` Audit (`audit_model.py`)**: Validates `.model3.json`, `.moc3` binary header/sections, `.vtube.json`, `.cdi3.json`, `.physics3.json`, `.exp3.json`, `.motion3.json`, PNG atlas sizes (`4096` / POT checks), VBridger ARKit axis coverage, and baseline diffs with strict path confinement.
-3. **Dynamic Pose Planner & Live WebSocket Probe (`plan_poses.py` + `cubism_pose.py`)**: Generates 24-32 high-signal Live2D + VBridger diagnostic poses from model bounds or `.cdi3.json`/`.model3.json`, then drives and verifies live models over pure-stdlib RFC 6455 WebSockets in Cubism Editor (`ws://127.0.0.1:22033`) or VTube Studio (`ws://127.0.0.1:8001`).
+2. **Model & `.moc3` Audit (`audit_model.py`)**: Validates `.model3.json`, `.moc3` binary header/sections, `.vtube.json`, `.cdi3.json`, `.physics3.json`, `.exp3.json`, `.motion3.json`, PNG atlas sizes (`4096` / POT checks), VBridger ARKit axis coverage, and baseline diffs with strict package confinement.
+3. **Dynamic Pose Planner & Live WebSocket Probe (`plan_poses.py` + `cubism_pose.py`)**: Generates 24–32 high-signal Live2D + VBridger diagnostic poses from model bounds or `.cdi3.json`/`.model3.json` (with `--force` / `-f` atomic overwrite support), then drives and verifies live models over pure-stdlib RFC 6455 WebSockets in Cubism Editor (`ws://127.0.0.1:22033`) or VTube Studio (`ws://127.0.0.1:8001`).
 4. **Pixel Visual QA (`visual_diff.py`)**: Decodes RGBA PNG pairs and frame sequences to detect frozen frames, silhouette jump anomalies, L/R asymmetry deviations, and interior alpha tears/cracks automatically.
 
 ## Install

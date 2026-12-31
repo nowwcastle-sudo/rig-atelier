@@ -5,7 +5,9 @@ import argparse
 import json
 import math
 import os
+import stat
 import sys
+import tempfile
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
@@ -90,39 +92,41 @@ def scalar(raw: Any) -> float:
 
 
 def _is_link(path: Path) -> bool:
-    if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+    if path.is_symlink():
         return True
-    if os.name == "nt":
-        try:
-            st = os.lstat(path)
-            if getattr(st, "st_reparse_tag", 0) != 0:
-                return True
-            if getattr(st, "st_file_attributes", 0) & 0x0400:
-                return True
-        except OSError:
-            return False
+    is_junc = getattr(path, "is_junction", None)
+    if callable(is_junc) and is_junc():
+        return True
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    if sys.platform == "win32" or os.name == "nt":
+        reparse_tag = getattr(st, "st_reparse_tag", 0)
+        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
+        if reparse_tag in (mount_tag, symlink_tag):
+            return True
+        if not callable(is_junc) and reparse_tag == 0:
+            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
     return False
 
 
-def _reject_links(path: Path) -> None:
-    abs_path = Path(os.path.abspath(path))
-    for p in (abs_path, *abs_path.parents):
-        if sys.platform == "darwin" and str(p) in ("/var", "/tmp", "/etc"):
-            continue
-        if _is_link(p):
-            raise ValueError(f"Symlink or junction is not allowed: {p}")
-
-
 def _check_safe_path(path: Path) -> Path:
-    _reject_links(path)
-    if not path.is_file():
+    if _is_link(path):
+        raise ValueError(f"Symlink or junction is not allowed: {path}")
+    st = os.lstat(path)
+    if not stat.S_ISREG(st.st_mode):
         raise ValueError(f"Expected a regular file: {path}")
     return path
 
 
 def read_json(path: Path) -> dict[str, Any]:
     _check_safe_path(path)
-    if path.stat().st_size > MAX_JSON_BYTES:
+    if os.lstat(path).st_size > MAX_JSON_BYTES:
         raise ValueError(f"JSON file exceeds {MAX_JSON_BYTES} bytes: {path.name}")
     data = json.loads(
         path.read_text(encoding="utf-8-sig"),
@@ -136,18 +140,20 @@ def read_json(path: Path) -> dict[str, Any]:
 
 
 def inside(root: Path, name: str) -> Path:
-    _reject_links(root)
-    if not root.is_dir():
-        raise ValueError("Missing package root directory")
-    root_resolved = root.resolve()
-    if not isinstance(name, str) or not name or PureWindowsPath(name).anchor or ":" in name:
+    if (not isinstance(name, str) or not name or "\x00" in name
+            or PureWindowsPath(name).anchor or ":" in name):
         raise ValueError("Reference escapes package root")
     rel = name.replace("\\", "/")
-    parts = rel.split("/")
-    if any(not p or p in (".", "..") or p != p.rstrip(" ") for p in parts):
+    if rel.startswith("/") or rel.endswith("/"):
+        raise ValueError("Reference escapes package root")
+    segments = rel.split("/")
+    if not segments or any(not p or p in (".", "..") or p != p.rstrip(" ") for p in segments):
         raise ValueError("Invalid relative asset path")
-    current = root
-    for part in parts:
+    root_resolved = root.resolve()
+    if not root_resolved.is_dir():
+        raise ValueError("Missing package root directory")
+    current = root_resolved
+    for part in segments:
         if not current.is_dir():
             raise ValueError("Missing asset directory")
         if not any(entry.name == part for entry in current.iterdir()):
@@ -156,7 +162,8 @@ def inside(root: Path, name: str) -> Path:
         if _is_link(current):
             raise ValueError(f"Linked asset is not allowed: {name}")
     resolved = current.resolve()
-    if not resolved.is_relative_to(root_resolved) or not resolved.is_file():
+    st = os.lstat(resolved)
+    if not resolved.is_relative_to(root_resolved) or not stat.S_ISREG(st.st_mode):
         raise ValueError(f"Asset outside package root or not a file: {name}")
     return resolved
 
@@ -435,23 +442,55 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
     return poses, sorted(AXES.keys() - enabled.keys())
 
 
-def _write_exclusive_json(out_path: Path, data: Any) -> None:
-    _reject_links(out_path)
-    with out_path.open("x", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
+def _write_poses_json(out_path: Path, data: Any, *, force: bool = False) -> None:
+    out_dir = out_path.parent
+    if not out_dir.is_dir():
+        raise ValueError(f"Output directory does not exist: {out_dir}")
+    if _is_link(out_path):
+        raise ValueError(f"Symlink or junction output target is not allowed: {out_path}")
+    if not force:
+        with out_path.open("x", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
+        return
+
+    if os.path.lexists(out_path):
+        st = os.lstat(out_path)
+        if stat.S_ISLNK(st.st_mode) or _is_link(out_path) or not stat.S_ISREG(st.st_mode):
+            raise ValueError(f"Cannot overwrite non-regular or linked output target: {out_path}")
+
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=out_dir,
+            prefix=f".{out_path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as handle:
+            tmp_path = Path(handle.name)
+            json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, out_path)
+        tmp_path = None
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
 
 
 def main() -> int:
     cmd = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cmd.add_argument("inventory", type=Path, help="cubism_pose.py inventory, .cdi3.json, or .model3.json")
     cmd.add_argument("--map", type=Path, help="Optional JSON mapping role names to parameter IDs (null disables a role)")
-    cmd.add_argument("--out", type=Path, required=True, help="Output JSON path (must not exist)")
+    cmd.add_argument("--out", type=Path, required=True, help="Output JSON path")
+    cmd.add_argument("-f", "--force", action="store_true", help="Overwrite existing --out regular file atomically")
     args = cmd.parse_args()
     try:
         info = load_inventory(args.inventory)
         mapping = read_json(args.map) if args.map else {}
         frames, skipped = build(info, mapping)
-        _write_exclusive_json(args.out, frames)
+        _write_poses_json(args.out, frames, force=args.force)
         print(f"{len(frames)} poses. Skipped roles: {', '.join(skipped) or 'none'}")
         return 0
     except (ValueError, TypeError, OSError, KeyError, OverflowError, RecursionError) as exc:
