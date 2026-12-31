@@ -9,7 +9,6 @@
 !/.agents/plugins/
 !/plugin/
 !/tests/
-!/docs/
 __pycache__/
 *.pyc
 *.bak
@@ -26,4 +25,3 @@ __pycache__/
 *.moc3
 *.glb
 !/LICENSE
-!/GLOSSARY.md

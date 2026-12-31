@@ -1,0 +1,523 @@
+"""Comprehensive offline tests for audit_model.py (.moc3 binary, defensive schemas, VBridger, security)."""
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import struct
+
+ROOT = Path(__file__).resolve().parents[1] / "plugin" / "skills" / "live2d-pro-rig"
+SCRIPT_PATH = ROOT / "scripts" / "audit_model.py"
+
+
+def _load_audit_model():
+    spec = importlib.util.spec_from_file_location("audit_model", SCRIPT_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+audit_model = _load_audit_model()
+
+
+def dump_json(path: Path, obj: object) -> None:
+    path.write_text(json.dumps(obj), encoding="utf-8")
+
+
+def png_header(width: int, height: int) -> bytes:
+    return b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" + struct.pack(">II", width, height)
+
+
+def build_moc3(
+    *,
+    magic: bytes = b"MOC3",
+    version: int = 4,
+    endian_flag: int = 0,
+    counts: tuple[int, int, int, int, int, int] = (2, 4, 2, 1, 8, 12),
+    canvas: tuple[float, float, float, float, float, int] = (1000.0, 0.5, 0.5, 2.0, 2.0, 0),
+    count_info_off: int | None = None,
+    canvas_info_off: int | None = None,
+    total_size: int | None = None,
+) -> bytes:
+    endian = "<" if endian_flag == 0 else ">"
+    c_off = 0x50 if count_info_off is None else count_info_off
+    v_off = 0x70 if canvas_info_off is None else canvas_info_off
+    size = max(0x90, c_off + 24, v_off + 21) if total_size is None else total_size
+    buf = bytearray(size)
+    buf[0:4] = magic[:4]
+    buf[4] = version & 0xFF
+    buf[5] = endian_flag & 0xFF
+    if size >= 0x48:
+        struct.pack_into(f"{endian}II", buf, 0x40, c_off, v_off)
+    if 0 <= c_off and c_off + 24 <= size:
+        struct.pack_into(f"{endian}6I", buf, c_off, *counts)
+    if 0 <= v_off and v_off + 21 <= size:
+        struct.pack_into(f"{endian}5fB", buf, v_off, *canvas)
+    return bytes(buf)
+
+
+def run_main_capture(argv: list[str]) -> tuple[int, dict, str]:
+    out = io.StringIO()
+    err = io.StringIO()
+    with patch.object(sys, "argv", ["audit_model.py", *argv]):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = audit_model.main()
+    return code, json.loads(out.getvalue()), err.getvalue()
+
+
+class TestMoc3BinaryParser(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+
+    def test_valid_versions_little_and_big_endian(self):
+        expected_labels = {
+            1: "3.00",
+            2: "3.03",
+            3: "4.00",
+            4: "4.02",
+            5: "5.00+",
+        }
+        for ver, label in expected_labels.items():
+            for endian_flag, endian_name in ((0, "little"), (1, "big")):
+                moc = self.dir / f"v{ver}_{endian_flag}.moc3"
+                moc.write_bytes(build_moc3(version=ver, endian_flag=endian_flag))
+                parsed = audit_model.parse_moc3(moc)
+                self.assertEqual(parsed["version"], ver)
+                self.assertEqual(parsed["version_label"], label)
+                self.assertEqual(parsed["endian"], endian_name)
+                self.assertEqual(parsed["counts"]["art_meshes"], 8)
+                self.assertEqual(parsed["counts"]["parameters"], 12)
+                self.assertAlmostEqual(parsed["canvas"]["pixels_per_unit"], 1000.0)
+                self.assertAlmostEqual(parsed["canvas"]["width"], 2.0)
+
+    def test_unknown_future_version_emits_review_not_error(self):
+        moc = self.dir / "future.moc3"
+        moc.write_bytes(build_moc3(version=7, endian_flag=0))
+        (self.dir / "tex.png").write_bytes(png_header(1024, 1024))
+        model = self.dir / "future.model3.json"
+        dump_json(model, {"FileReferences": {"Moc": "future.moc3", "Textures": ["tex.png"]}})
+
+        result = audit_model.audit(model, use_vts=False)
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["moc3"]["version_label"], "unknown_v7")
+        self.assertIn({"kind": "unknown_moc3_version", "version": 7}, result["review"])
+
+    def test_invalid_moc3_variants_raise_and_exit_2(self):
+        bad_cases = [
+            ("too_short_4", b"MOC3"),
+            ("too_short_64", b"MOC3\x04\x00" + b"\x00" * 58),
+            ("too_short_71", b"MOC3\x04\x00" + b"\x00" * 65),
+            ("bad_magic", build_moc3(magic=b"NOPE")),
+            ("version_0", build_moc3(version=0)),
+            ("bad_endian", build_moc3(endian_flag=2)),
+            ("count_off_under_64", build_moc3(count_info_off=32)),
+            ("count_off_oob", build_moc3(count_info_off=0x80, total_size=0x90)),
+            ("canvas_off_under_64", build_moc3(canvas_info_off=60)),
+            ("canvas_off_oob", build_moc3(canvas_info_off=0x80, total_size=0x90)),
+            ("ppu_zero", build_moc3(canvas=(0.0, 0.5, 0.5, 2.0, 2.0, 0))),
+            ("neg_width", build_moc3(canvas=(1000.0, 0.5, 0.5, -1.0, 2.0, 0))),
+            ("neg_height", build_moc3(canvas=(1000.0, 0.5, 0.5, 2.0, -0.5, 0))),
+            ("nan_canvas", build_moc3(canvas=(float("nan"), 0.5, 0.5, 2.0, 2.0, 0))),
+            ("inf_canvas", build_moc3(canvas=(float("inf"), 0.5, 0.5, 2.0, 2.0, 0))),
+        ]
+        (self.dir / "tex.png").write_bytes(png_header(512, 512))
+        for name, payload in bad_cases:
+            with self.subTest(case=name):
+                moc = self.dir / f"{name}.moc3"
+                moc.write_bytes(payload)
+                with self.assertRaises(ValueError):
+                    audit_model.parse_moc3(moc)
+                model = self.dir / f"{name}.model3.json"
+                dump_json(model, {"FileReferences": {"Moc": moc.name, "Textures": ["tex.png"]}})
+                code, out_json, stderr = run_main_capture([str(model), "--no-vts"])
+                self.assertEqual(code, 2)
+                self.assertEqual(stderr, "")
+                self.assertTrue(out_json["errors"])
+                self.assertIsNone(out_json["moc3"])
+
+
+class TestDefensiveSchemasAndFuzz(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "A.moc3").write_bytes(build_moc3())
+        (self.dir / "tex.png").write_bytes(png_header(1024, 1024))
+
+    def test_hostile_malformed_json_fuzzing_never_crashes(self):
+        hostile_models = [
+            {},
+            {"FileReferences": None},
+            {"FileReferences": "broken"},
+            {"FileReferences": {"Moc": None, "Textures": None}},
+            {"FileReferences": {"Moc": 123, "Textures": "tex.png"}},
+            {"FileReferences": {"Moc": "A.moc3", "Textures": []}},
+            {"FileReferences": {"Moc": "A.moc3", "Textures": [None, 42, ""]}},
+            {
+                "FileReferences": {"Moc": "A.moc3", "Textures": ["tex.png"], "Expressions": "bad", "Motions": []},
+                "Groups": None,
+            },
+            {
+                "FileReferences": {
+                    "Moc": "A.moc3",
+                    "Textures": ["tex.png"],
+                    "Expressions": [123, {"File": 99}],
+                    "Motions": {"Idle": "not_list", "Tap": [123, {"File": None, "Sound": 5}]},
+                    "DisplayInfo": 123,
+                    "Physics": [],
+                    "Pose": 42,
+                },
+                "Groups": ["not_dict", {"Target": 5}, {"Target": "Parameter", "Name": None, "Ids": "bad"}],
+            },
+        ]
+        for idx, payload in enumerate(hostile_models):
+            with self.subTest(idx=idx):
+                model = self.dir / f"hostile_{idx}.model3.json"
+                dump_json(model, payload)
+                code, out_json, stderr = run_main_capture([str(model), "--no-vts"])
+                self.assertEqual(code, 2)
+                self.assertEqual(stderr, "")
+                self.assertTrue(out_json["errors"])
+
+    def test_hostile_linked_json_files_never_crash(self):
+        model = self.dir / "bad_links.model3.json"
+        dump_json(model, {
+            "FileReferences": {
+                "Moc": "A.moc3",
+                "Textures": ["tex.png"],
+                "DisplayInfo": "bad.cdi3.json",
+                "Physics": "bad.physics3.json",
+                "Expressions": [{"File": "bad.exp3.json"}],
+                "Motions": {"Idle": [{"File": "bad.motion3.json"}]},
+            }
+        })
+        dump_json(self.dir / "bad.cdi3.json", {"Parameters": [123, {}, {"Id": 456}]})
+        dump_json(self.dir / "bad.physics3.json", {
+            "Meta": None,
+            "PhysicsSettings": [
+                "bad_group",
+                {
+                    "Id": 99,
+                    "Input": [123, {"Source": None}, {"Source": {"Id": 1}}],
+                    "Output": [123, {"Destination": {"Id": ""}}],
+                    "Vertices": None,
+                },
+            ],
+        })
+        dump_json(self.dir / "bad.exp3.json", {"Parameters": [123, {"Id": "ParamAngleX", "Blend": 5}]})
+        dump_json(self.dir / "bad.motion3.json", {
+            "Curves": [123, {"Target": 9}, {"Target": "Parameter", "Id": None}],
+        })
+        dump_json(self.dir / "bad_links.vtube.json", {
+            "FileReferences": {"Model": "bad_links.model3.json"},
+            "ParameterSettings": [123, {"OutputLive2D": 5, "Input": 9}],
+            "Hotkeys": [123, {"File": 7, "IsActive": True}],
+        })
+
+        code, out_json, stderr = run_main_capture([str(model)])
+        self.assertEqual(code, 2)
+        self.assertEqual(stderr, "")
+        self.assertGreaterEqual(len(out_json["errors"]), 8)
+
+    def test_nan_inf_duplicate_keys_and_cli_stdout_json_on_exit_2(self):
+        for name, raw in [
+            ("nan.model3.json", '{"FileReferences": {"Moc": "A.moc3"}, "x": NaN}'),
+            ("inf.model3.json", '{"FileReferences": {"Moc": "A.moc3"}, "x": Infinity}'),
+            ("overflow.model3.json", '{"FileReferences": {"Moc": "A.moc3"}, "x": 1e999}'),
+            ("dup.model3.json", '{"a": 1, "a": 2}'),
+            ("arr.model3.json", "[]"),
+            ("badutf8.model3.json", None),
+        ]:
+            with self.subTest(name=name):
+                p = self.dir / name
+                if raw is None:
+                    p.write_bytes(b"\xff\xfe{")
+                else:
+                    p.write_text(raw, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    audit_model.read(p)
+                code, parsed, stderr = run_main_capture([str(p)])
+                self.assertEqual(code, 2)
+                self.assertEqual(stderr, "")
+                self.assertTrue(parsed["errors"])
+
+        proc = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT_PATH), str(self.dir / "nan.model3.json")],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(proc.stderr, "")
+        self.assertTrue(json.loads(proc.stdout)["errors"])
+
+    def test_size_caps_enforced(self):
+        model = self.dir / "cap.model3.json"
+        dump_json(model, {"FileReferences": {"Moc": "A.moc3", "Textures": ["tex.png"]}})
+        with patch.object(audit_model, "MAX_JSON_BYTES", 16):
+            with self.assertRaises(ValueError):
+                audit_model.read(model)
+        with patch.object(audit_model, "MAX_MOC3_BYTES", 64):
+            with self.assertRaises(ValueError):
+                audit_model.parse_moc3(self.dir / "A.moc3")
+
+
+class TestModelPackageAndVBridger(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.spec = self.dir / "A.model3.json"
+        (self.dir / "A.moc3").write_bytes(build_moc3())
+        (self.dir / "a.png").write_bytes(png_header(2048, 4096))
+        self.refs = {
+            "Moc": "A.moc3",
+            "Textures": ["a.png"],
+            "Expressions": [{"File": "smile.exp3.json"}],
+            "Motions": {"Idle": [{"File": "hi.motion3.json"}]},
+        }
+        dump_json(self.spec, {"FileReferences": self.refs})
+        dump_json(self.dir / "smile.exp3.json", {
+            "Parameters": [{"Id": "Jaw", "Value": 0.4, "Blend": "Overwrite"}]
+        })
+        dump_json(self.dir / "hi.motion3.json", {
+            "Curves": [{"Target": "Parameter", "Id": "Jaw"}],
+            "FadeOutTime": 0.5,
+        })
+        self.vts = {
+            "FileReferences": {"Model": self.spec.name, "Icon": "a.png"},
+            "ParameterSettings": [{"Input": "MouthOpen", "OutputLive2D": "Jaw"}],
+            "Hotkeys": [{"File": "smile.exp3.json"}, {"File": "hi.motion3.json"}],
+        }
+        dump_json(self.dir / "A.vtube.json", self.vts)
+
+    def test_texture_thresholds(self):
+        clean = audit_model.audit(self.spec)
+        self.assertEqual(clean["errors"], [])
+        self.assertEqual([x["kind"] for x in clean["review"]], ["expression_override", "motion_overlap"])
+        self.assertEqual(clean["texture_sizes"], {"a.png": [2048, 4096]})
+
+        (self.dir / "big.png").write_bytes(png_header(8192, 4096))
+        (self.dir / "npot.png").write_bytes(png_header(300, 300))
+        self.refs["Textures"] = ["big.png", "npot.png"]
+        dump_json(self.spec, {"FileReferences": self.refs})
+        res = audit_model.audit(self.spec)
+        self.assertIn({"kind": "oversized_texture", "file": "big.png", "size": [8192, 4096]}, res["review"])
+        self.assertIn({"kind": "non_pot_texture", "file": "npot.png", "size": [300, 300]}, res["review"])
+
+    def test_vbridger_coverage_across_sources_and_cheek_alias(self):
+        self.refs["DisplayInfo"] = "A.cdi3.json"
+        self.refs["Physics"] = "A.physics3.json"
+        dump_json(self.dir / "A.cdi3.json", {
+            "Parameters": [{"Id": "ParamAngleX"}, {"Id": "ParamAngleY"}, {"Id": "ParamAngleZ"}]
+        })
+        dump_json(self.dir / "A.physics3.json", {
+            "PhysicsSettings": [{
+                "Input": [{"Source": {"Id": "ParamBrowLY"}}],
+                "Output": [{"Destination": {"Id": "ParamBrowRY"}}],
+            }]
+        })
+        dump_json(self.dir / "smile.exp3.json", {
+            "Parameters": [{"Id": "ParamMouthPucker", "Value": 0.5, "Blend": "Add"}]
+        })
+        dump_json(self.dir / "hi.motion3.json", {
+            "Curves": [{"Target": "Parameter", "Id": "ParamJawOpen"}]
+        })
+        self.vts["ParameterSettings"].append({"Input": "Cheek", "OutputLive2D": "ParamCheek"})
+        dump_json(self.dir / "A.vtube.json", self.vts)
+        dump_json(self.spec, {
+            "FileReferences": self.refs,
+            "Groups": [{"Target": "Parameter", "Name": "Eye", "Ids": ["ParamEyeBallX"]}],
+        })
+
+        vb = audit_model.audit(self.spec)["vbridger"]
+        self.assertEqual(vb["core_axes_total"], 12)
+        self.assertEqual(
+            set(vb["present_axes"]),
+            {
+                "ParamAngleX", "ParamAngleY", "ParamAngleZ",
+                "ParamBrowLY", "ParamBrowRY", "ParamMouthPucker",
+                "ParamJawOpen", "ParamCheek", "ParamEyeBallX",
+            },
+        )
+        self.assertEqual(
+            vb["missing_core_axes"],
+            ["ParamMouthFunnel", "ParamMouthShrug", "ParamEyeBallY"],
+        )
+        self.assertAlmostEqual(vb["coverage_ratio"], 0.75)
+
+    def test_vts_only_does_not_hide_model_deletions(self):
+        old = audit_model.audit(self.spec)
+        self.refs.pop("Motions")
+        self.refs.pop("Expressions")
+        dump_json(self.spec, {"FileReferences": self.refs})
+        new = audit_model.audit(self.spec)
+        delta = audit_model.differences(old, new)["missing_from_new"]
+        self.assertEqual(delta["declared_expressions"], ["smile.exp3.json"])
+        self.assertEqual(delta["declared_motions"], ["hi.motion3.json"])
+        self.assertEqual(new["expressions"], old["expressions"])
+        self.assertEqual(new["motions"], old["motions"])
+
+    def test_differences_and_before_cli(self):
+        old = audit_model.audit(self.spec)
+        old_path = self.dir / "old.model3.json"
+        dump_json(old_path, {"FileReferences": dict(self.refs)})
+        old_vts = dict(self.vts)
+        old_vts["FileReferences"] = {"Model": old_path.name, "Icon": "a.png"}
+        dump_json(self.dir / "old.vtube.json", old_vts)
+
+        (self.dir / "A.vtube.json").unlink()
+        dump_json(self.dir / "hi.motion3.json", {"Curves": []})
+
+        new_same_desc = audit_model.audit(self.spec)
+        delta_same = audit_model.differences(old, new_same_desc)
+        self.assertFalse(delta_same["descriptor_changed"])
+        self.assertEqual(delta_same["missing_from_new"]["files"], ["A.vtube.json"])
+        self.assertEqual(delta_same["modified_files"], ["hi.motion3.json"])
+        self.assertEqual(delta_same["removed_root_fades"], {"hi.motion3.json": ["FadeOutTime"]})
+
+        dump_json(self.spec, {"FileReferences": self.refs, "Groups": []})
+        new_diff_desc = audit_model.audit(self.spec)
+        self.assertTrue(audit_model.differences(old, new_diff_desc)["descriptor_changed"])
+
+        code, out_json, _ = run_main_capture([str(self.spec), "--before", str(old_path), "--no-vts"])
+        self.assertEqual(code, 0)
+        self.assertIn("comparison", out_json)
+        self.assertNotIn({"kind": "vts_not_checked"}, out_json["review"])
+
+        missing_before = self.dir / "does_not_exist.model3.json"
+        code2, out_json2, stderr2 = run_main_capture([str(self.spec), "--before", str(missing_before)])
+        self.assertEqual(code2, 2)
+        self.assertEqual(stderr2, "")
+        self.assertTrue(out_json2["baseline_errors"])
+        self.assertTrue(out_json2["errors"])
+
+    def test_physics_order_and_vts_validation(self):
+        self.refs["Physics"] = "p.json"
+        dump_json(self.spec, {"FileReferences": self.refs})
+        dump_json(self.dir / "p.json", {
+            "PhysicsSettings": [
+                {"Input": [{"Source": {"Id": "A"}}], "Output": [{"Destination": {"Id": "B"}}]},
+                {"Input": [{"Source": {"Id": "A"}}], "Output": [{"Destination": {"Id": "C"}}]},
+                {"Input": [], "Output": [{"Destination": {"Id": "A"}}]},
+            ]
+        })
+        kinds = [r["kind"] for r in audit_model.audit(self.spec)["review"]]
+        self.assertEqual(kinds.count("later_physics_input"), 2)
+        self.assertNotIn("multiple_writers", kinds)
+
+        for cfg in [None, {"Model": "missing.model3.json"}, {"Model": False}, {"IdleAnimation": 5}]:
+            dump_json(self.dir / "A.vtube.json", {"FileReferences": cfg})
+            self.assertTrue(audit_model.audit(self.spec)["errors"])
+
+
+class TestSecurityPathContainment(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+        self.pkg = self.base / "pkg"
+        self.outside = self.base / "outside"
+        self.pkg.mkdir()
+        self.outside.mkdir()
+        (self.pkg / "a.png").write_bytes(png_header(64, 64))
+        (self.pkg / "A.moc3").write_bytes(build_moc3())
+        dump_json(self.pkg / "valid.model3.json", {"FileReferences": {"Moc": "A.moc3", "Textures": ["a.png"]}})
+        (self.outside / "secret.png").write_bytes(png_header(64, 64))
+        (self.outside / "secret.model3.json").write_text(
+            json.dumps({"FileReferences": {"Moc": "A.moc3", "Textures": ["a.png"]}}),
+            encoding="utf-8",
+        )
+        nested = self.outside / "sub"
+        nested.mkdir()
+        (nested / "A.moc3").write_bytes(build_moc3())
+        (nested / "a.png").write_bytes(png_header(64, 64))
+        dump_json(nested / "avatar.model3.json", {"FileReferences": {"Moc": "A.moc3", "Textures": ["a.png"]}})
+
+    def test_traversal_anchors_and_case_exactness(self):
+        for bad in ("../outside/secret.png", r"C:\Windows\test", "//server/x", r"\drive", "x:part", "/etc/passwd", "a.png "):
+            with self.assertRaises(ValueError):
+                audit_model.inside(self.pkg, bad)
+        with self.assertRaises(ValueError):
+            audit_model.inside(self.pkg, "A.PNG")
+        resolved = audit_model.inside(self.pkg, "a.png")
+        self.assertEqual(resolved, (self.pkg / "a.png").resolve())
+
+    @unittest.skipUnless(sys.platform == "win32", "NTFS junctions are Windows-specific")
+    def test_ntfs_junction_rejected_in_inside_and_cli_args(self):
+        junc_inside = self.pkg / "junc_dir"
+        proc = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(junc_inside), str(self.outside)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with self.assertRaises(ValueError):
+            audit_model.inside(self.pkg, "junc_dir/secret.png")
+
+        junc_parent = self.base / "junc_pkg"
+        proc2 = subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(junc_parent), str(self.outside)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        code, out_json, stderr = run_main_capture([str(junc_parent / "secret.model3.json")])
+        self.assertEqual(code, 2)
+        self.assertEqual(stderr, "")
+        self.assertTrue(out_json["errors"])
+
+        nested_model = junc_parent / "sub" / "avatar.model3.json"
+        code_nested, out_nested, stderr_nested = run_main_capture([str(nested_model)])
+        self.assertEqual(code_nested, 2)
+        self.assertEqual(stderr_nested, "")
+        self.assertTrue(out_nested["errors"])
+
+        code_before, out_before, stderr_before = run_main_capture([
+            str(self.pkg / "valid.model3.json"),
+            "--no-vts",
+            "--before",
+            str(nested_model),
+        ])
+        self.assertEqual(code_before, 2)
+        self.assertEqual(stderr_before, "")
+        self.assertTrue(out_before["baseline_errors"])
+        self.assertTrue(out_before["errors"])
+
+        with self.assertRaises(ValueError):
+            audit_model.inside(junc_parent / "sub", "a.png")
+
+    def test_symlink_rejected_when_supported(self):
+        link_file = self.pkg / "link.png"
+        try:
+            os.symlink(self.outside / "secret.png", link_file)
+        except OSError:
+            self.skipTest("OS does not allow unprivileged symlinks")
+        with self.assertRaises(ValueError):
+            audit_model.inside(self.pkg, "link.png")
+
+        link_model = self.base / "link.model3.json"
+        try:
+            os.symlink(self.outside / "secret.model3.json", link_model)
+        except OSError:
+            self.skipTest("OS does not allow unprivileged symlinks")
+        code, out_json, stderr = run_main_capture([str(link_model)])
+        self.assertEqual(code, 2)
+        self.assertEqual(stderr, "")
+        self.assertTrue(out_json["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()

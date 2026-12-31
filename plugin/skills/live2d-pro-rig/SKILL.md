@@ -1,48 +1,63 @@
 ---
 name: live2d-pro-rig
-description: "Direct Live2D Cubism production, separate artwork and diagnose rig, animation or export defects. Inspect the whole character through intermediate views and recovery. Use for Live2D 원화·파츠 분리·얼굴 회전·머리카락·표정·물리·리깅·시연 검수."
+description: "Automated Live2D Cubism engineering workflow: 8-bit RGB PSD preflight, .moc3 and model3.json package audit, dynamic VBridger/Live2D pose planning, Cubism/VTube Studio WebSocket probing, and pixel visual QA."
 ---
 
-# Direct a Live2D performance
+# Live2D Pro Rig
 
-Decide what the viewer should feel in one unlabelled shot. Play or inspect the existing work at audience size before reading a maker's explanation. A first build starts from one selected illustration. Retain its visible artwork, draw what motion reveals and prove the result in the editor. A diagnosis begins with a reproducible failure and leaves the work unchanged unless revision was requested.
+Self-contained Python 3.11+ standard-library toolkit for Live2D Cubism and VTube Studio rigs. Every script runs standalone from this skill directory without third-party packages.
 
-## Start at the right boundary
+## Core Workflow
 
-- **New commission** — Set the [brief and input boundary](references/direction.md). For an explicit reset, open an empty workspace. Identify exactly which qualities must survive. A client may explicitly keep a style reference while retiring the construction. Establish a new master and exclude retired assets from construction.
-- **Focused repair** — Reproduce the complaint, preserve the best working behavior and enter the relevant row below. Use [paired measurements](references/paired-tests.md) to separate input, rig and display. Revisit the whole shot before reporting an improvement.
-- **Independent review** — The coordinator reads [review](references/review.md) and [calibration](references/calibration.md). Give the reviewer only their neutral first-read assignment. Keep maker notes, earlier findings and answer keys private.
-- **Full plugin** — Assign actual people or isolated agents under [roles](../../ROLES.md) and use the [controller](../../CONTROL.md) for formal adoption. A standalone skill supports exploration and diagnosis. A missing controller cannot confer approval.
+1. **PSD Preflight (`scripts/psd_preflight.py`)** — Validate an 8-bit RGB `.psd` before importing into Cubism: layer names, duplicates, empty/zero-alpha layers, out-of-canvas bounds, orphan clipping bases, `L`/`R` symmetry pairs, orphan pixels, and detached alpha fringes.
+2. **Model & `.moc3` Audit (`scripts/audit_model.py`)** — Verify `.model3.json`, `.moc3` binary header/sections, `.vtube.json`, `.cdi3.json`, `.physics3.json`, `.exp3.json`, `.motion3.json`, PNG texture sizes, VBridger ARKit coverage, and baseline regressions.
+3. **Dynamic Pose Plan & Live Probe (`scripts/plan_poses.py`, `scripts/cubism_pose.py`)** — Generate 24–32 diagnostic poses from model bounds or `.cdi3.json`/`.model3.json`, then drive and read back live parameters via WebSocket in Cubism Editor (`ws://127.0.0.1:22033`) or VTube Studio (`ws://127.0.0.1:8001`).
+4. **Pixel Visual QA (`scripts/visual_diff.py`)** — Analyze exported PNG frames for frozen frames, silhouette jump anomalies, left/right asymmetry deviation, and interior alpha tears.
 
-## Make the first moving proof
+## CLI Reference
 
-Use the [editor rehearsal](references/rehearsal.md) as soon as a small group can move safely. A failed contact stops wider production. A bounded test can isolate the cause, or show a different independent action while the failed area stays frozen. Show what the real model does. A rehearsal cannot grant stage approval.
+### 1. PSD Preflight
 
-## Production sequence
+```sh
+python -B scripts/psd_preflight.py model.psd [--strict] [--fringe-alpha-max 16] [--min-orphan-pixels 4] [--min-fringe-pixels 16]
+```
 
-Each row ends in evidence. Use the smallest shot that could disprove the current idea. Do not increase output volume to compensate for a weak drawing.
+- Exits `0` when clean (or warnings only without `--strict`), `1` on warnings with `--strict`, `2` on binary/header/symlink errors.
+- See [PSD & model audit rules](references/model-psd-audit.md) for layer rules and JSON schema details.
 
-| Step | Work | Evidence before expanding |
-|---|---|---|
-| 1 | [Direction](references/direction.md) | Origin of each input, use, crop, intended audience, allowed changes, visible endpoint, limits and one behavior that must survive |
-| 2 | [Art direction](references/artwork.md) | A selected master with protected style cues, a predicted reveal and a way to judge it. Use studies for uncertain shapes. Reserve independent evidence before formal comparison |
-| 3 | [Separation](references/artwork.md#prove-the-import) | Same-size reassembly on contrasting backgrounds. Inspect the first exposed contact, its overshoot and its return in the editor before expanding |
-| 4 | [Head and body](references/volume.md) | Plain bilateral out-and-back turn with pitch and diagonal approaches. Follow crown, jaw, neck and collar in one view |
-| 5 | [Acting face](references/face.md) | Gaze, closure, expression and speech where applicable survive the turn, including a change made behind an occluder |
-| 6 | [Secondary motion](references/dynamics.md) | Root, first bend, loose tip and contact traced with dynamics off, direct and simulated. Preserve intentional empty spaces |
-| 7 | [Character](references/acting.md) | Quiet attention, opposite reactions and an interruption have distinct readings without captions or decorative effects |
-| 8 | [Whole shot](references/review.md) | Independent appeal and likeness decisions on both pairs and a turn sheet. Stop for a failed or missing required observation |
-| 9 | [Costume and gestures](references/dynamics.md#separate-attachment-from-inertia) | Every visible attachment holds under competing motion. Recheck the original head shot and repeat visual review if changed |
-| 10 | [Runtime](references/runtime.md) | Real writer, controlled override and release. Reopen the requested deliverables and replay in the designated host |
-| 11 | [Independent performance review](references/review.md) | Compare the full takes in real time, inspect suspect neighbors, score each required behavior against its floor, revisit prior failures |
-| 12 | [Delivery](references/runtime.md#inspect-a-clean-export) | Exact inventory, technical QA, independent audit, one officer signature for formal adoption, operation and rollback instructions. Publishing needs its own authority |
+### 2. Model & `.moc3` Audit
 
-## Return to the first visible failure
+```sh
+python -B scripts/audit_model.py path/to/model.model3.json [--before prev.model3.json] [--no-vts]
+```
 
-- Broad face, flat mask, pointed cheek or split head → [projection and painted boundaries](references/volume.md). Check early changes against the held shape even when both endpoints look good.
-- Ghost, flash or double edge → [isolate the visible contribution](references/paired-tests.md#isolate-a-visible-edge). Compare the decoded scene and a fresh draw. Check both incoming and outgoing ink.
-- An eye pops or a mouth glides → [trace the feature against its skin](references/face.md). Keep the action alive while repairing transport.
-- Smooth control with a stiff result → [follow a visible lock](references/dynamics.md#trace-visible-motion-to-its-driver), then [test host ownership](references/runtime.md#assign-control-ownership).
-- A reported improvement → identify what actually changed at the specified view. Show the same full shot first, the failing detail second and the unresolved trade-off. Unchanged output cannot establish a visible repair.
+- Enforces strict case-exact package confinement (no `..`, drive anchors, symlinks, or NTFS junctions).
+- Emits structured JSON on `stdout` even when exiting `2` on invalid schemas or corrupt `.moc3` binaries.
+- See [PSD & model audit rules](references/model-psd-audit.md#model-and-moc3-audit-rules).
 
-Use the [evidence workflow](references/evidence.md) for external examples and authorized private continuity. Keep project decisions and test material outside the skill. Record what was observed before feedback separately from what was found after a hint.
+### 3. Dynamic Pose Planner & Live WebSocket Probe
+
+```sh
+python -B scripts/plan_poses.py inventory_or_model.json [--map roles.json] --out poses.json
+python -B scripts/cubism_pose.py target.cmo3 [--runtime cubism|vts] [--standard | --poses poses.json] [--port PORT] [--wait 90] [--hold-ms 90] [--tolerance 1e-3] [--timeout 120] [--token-file path] [--allow-idle-drift]
+```
+
+- `plan_poses.py` accepts a `cubism_pose.py` parameter dump, `.cdi3.json`, or `.model3.json`, and refuses to overwrite an existing `--out` file.
+- `cubism_pose.py` uses `--port 22033` by default for `cubism` (`.cmo3`) and `--port 8001` for `vts` (`.vtube.json` / `.model3.json`), caches `target()` once per session, stores opt-in runtime-keyed tokens in `--token-file` with `0o600` permissions, and restores baseline parameters in `finally`.
+- See [Parameters, VBridger & WebSocket probing](references/parameters-vbridger.md) for ARKit axis IDs and runtime setup.
+
+### 4. Pixel Visual QA
+
+```sh
+python -B scripts/visual_diff.py [--neutral neutral.png] [--left left.png --right right.png] [--frames f0.png f1.png ...] [--alpha-threshold 16] [--freeze-threshold 0.001] [--jump-factor 3.0] [--asymmetry-threshold 0.15] [--tear-min-pixels 4] [--strict]
+```
+
+- Requires at least 2 PNG images with identical dimensions (`--left` and `--right` must be paired and evaluated against `--neutral` or `frames[0]`).
+- Exits `0` when clean (`1` with `--strict` if any warning/anomaly is detected, `2` on invalid args, mismatched sizes, or corrupt PNGs).
+- See [Rehearsal capture & pixel visual QA](references/rehearsal-visual-qa.md) for capture setup and metric thresholds.
+
+## Local References
+
+- [PSD & model audit rules](references/model-psd-audit.md)
+- [Parameters, VBridger & WebSocket probing](references/parameters-vbridger.md)
+- [Rehearsal capture & pixel visual QA](references/rehearsal-visual-qa.md)
