@@ -1,0 +1,66 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Write(*qa_profile.json)|Edit(*qa_profile.json)|MultiEdit(*qa_profile.json)",
+            "command": "python -B -S \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_guard.py\"",
+            "commandWindows": "python -B -S -c __import__('runpy').run_path((__import__('os').environ.get('CLAUDE_PLUGIN_ROOT')or(__import__('os').environ.get('PLUGIN_ROOT')or'.'))+'/hooks/hook_guard.py',run_name='__main__')",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B -S \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_guard.py\"",
+            "commandWindows": "python -B -S -c __import__('runpy').run_path((__import__('os').environ.get('CLAUDE_PLUGIN_ROOT')or(__import__('os').environ.get('PLUGIN_ROOT')or'.'))+'/hooks/hook_guard.py',run_name='__main__')",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|shell|exec_command",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(*cubism_pose*)|Bash(*qa_profile.json*)",
+            "command": "python -B -S \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_guard.py\"",
+            "commandWindows": "python -B -S -c __import__('runpy').run_path((__import__('os').environ.get('CLAUDE_PLUGIN_ROOT')or(__import__('os').environ.get('PLUGIN_ROOT')or'.'))+'/hooks/hook_guard.py',run_name='__main__')",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|shell|exec_command|Write|Edit|MultiEdit|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B -S \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_guard.py\"",
+            "commandWindows": "python -B -S -c __import__('runpy').run_path((__import__('os').environ.get('CLAUDE_PLUGIN_ROOT')or(__import__('os').environ.get('PLUGIN_ROOT')or'.'))+'/hooks/hook_guard.py',run_name='__main__')",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B -S \"${CLAUDE_PLUGIN_ROOT}/hooks/hook_guard.py\"",
+            "commandWindows": "python -B -S -c __import__('runpy').run_path((__import__('os').environ.get('CLAUDE_PLUGIN_ROOT')or(__import__('os').environ.get('PLUGIN_ROOT')or'.'))+'/hooks/hook_guard.py',run_name='__main__')",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
