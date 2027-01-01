@@ -1,4 +1,4 @@
 interface:
   display_name: "Rig Atelier"
-  short_description: "Build and independently inspect expressive Live2D performances"
-  default_prompt: "Use $live2d-pro-rig to build from one selected drawing, protect its identity, test the first difficult overlap in Cubism and inspect the moving shot through recovery."
+  short_description: "Automated Live2D PSD preflight, .moc3/model3 audit, Cubism/VTS pose probing, and pixel visual QA"
+  default_prompt: "Use $live2d-pro-rig to run PSD preflight, audit .moc3/.model3.json packages, generate dynamic VBridger diagnostic poses, probe Cubism or VTube Studio over WebSocket, and verify rendered PNGs with visual_diff.py."

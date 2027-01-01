@@ -1,27 +1,81 @@
-"""Build diagnostic poses offline. Verify control polarity before applying them."""
+"""Build compact Live2D + VBridger diagnostic poses from inventory, .cdi3.json, or .model3.json."""
 from __future__ import annotations
 
 import argparse
 import json
 import math
+import os
 import sys
-from itertools import product
 from pathlib import Path
 from typing import Any
 
-AXES = {
-    "yaw": "ParamAngleX", "pitch": "ParamAngleY", "roll": "ParamAngleZ",
-    "body": "ParamBodyAngleX", "look": "ParamEyeBallX",
-    "left": "ParamEyeLOpen", "right": "ParamEyeROpen",
-    "open": "ParamMouthOpenY", "form": "ParamMouthForm",
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
+
+MAX_JSON_BYTES = 16 * 1024 * 1024
+MAX_POSES = 32
+
+AXES: dict[str, str] = {
+    "yaw": "ParamAngleX",
+    "pitch": "ParamAngleY",
+    "roll": "ParamAngleZ",
+    "body_x": "ParamBodyAngleX",
+    "body_y": "ParamBodyAngleY",
+    "body_z": "ParamBodyAngleZ",
+    "look_x": "ParamEyeBallX",
+    "look_y": "ParamEyeBallY",
+    "eye_l": "ParamEyeLOpen",
+    "eye_r": "ParamEyeROpen",
+    "brow_l": "ParamBrowLY",
+    "brow_r": "ParamBrowRY",
+    "open": "ParamMouthOpenY",
+    "form": "ParamMouthForm",
+    "jaw": "ParamJawOpen",
+    "pucker": "ParamMouthPucker",
+    "funnel": "ParamMouthFunnel",
+    "cheek": "ParamCheekPuff",
+}
+
+ALIASES: dict[str, str] = {
+    "body": "body_x",
+    "look": "look_x",
+    "left": "eye_l",
+    "right": "eye_r",
+}
+
+FALLBACK_IDS: dict[str, tuple[str, ...]] = {
+    "cheek": ("ParamCheekPuff", "ParamCheek"),
+}
+
+DEFAULT_RANGES: dict[str, tuple[float, float, float]] = {
+    "ParamAngleX": (-30.0, 0.0, 30.0),
+    "ParamAngleY": (-30.0, 0.0, 30.0),
+    "ParamAngleZ": (-30.0, 0.0, 30.0),
+    "ParamBodyAngleX": (-10.0, 0.0, 10.0),
+    "ParamBodyAngleY": (-10.0, 0.0, 10.0),
+    "ParamBodyAngleZ": (-10.0, 0.0, 10.0),
+    "ParamEyeBallX": (-1.0, 0.0, 1.0),
+    "ParamEyeBallY": (-1.0, 0.0, 1.0),
+    "ParamEyeLOpen": (0.0, 1.0, 1.0),
+    "ParamEyeROpen": (0.0, 1.0, 1.0),
+    "ParamBrowLY": (-1.0, 0.0, 1.0),
+    "ParamBrowRY": (-1.0, 0.0, 1.0),
+    "ParamMouthOpenY": (0.0, 0.0, 1.0),
+    "ParamMouthForm": (-1.0, 0.0, 1.0),
+    "ParamJawOpen": (0.0, 0.0, 1.0),
+    "ParamMouthPucker": (0.0, 0.0, 1.0),
+    "ParamMouthFunnel": (0.0, 0.0, 1.0),
+    "ParamCheekPuff": (0.0, 0.0, 1.0),
+    "ParamCheek": (0.0, 0.0, 1.0),
 }
 
 
-def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    obj = dict(pairs)
-    if len(pairs) != len(obj):
-        raise ValueError("Duplicate mapping or inventory entry")
-    return obj
+unique = _common.unique
+finite = _common.finite
+_is_link = _common.is_link_or_junction
+inside = _common.inside
 
 
 def scalar(raw: Any) -> float:
@@ -30,25 +84,214 @@ def scalar(raw: Any) -> float:
     return float(raw)
 
 
-def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, list]:
+def read_json(path: Path, *, allow_symlink: bool = True) -> dict[str, Any]:
+    err, size = _common.classify_leaf(path, allow_valid_symlink=allow_symlink)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
+        raise ValueError(f"Symlink or junction is not allowed: {path}")
+    if err is not None:
+        raise ValueError(f"Expected a regular file: {path}")
+    if size > MAX_JSON_BYTES:
+        raise ValueError(f"JSON file exceeds {MAX_JSON_BYTES} bytes: {path.name}")
+    data = json.loads(
+        path.read_text(encoding="utf-8-sig"),
+        object_pairs_hook=unique,
+        parse_constant=finite,
+        parse_float=finite,
+    )
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected a JSON object in {path.name}")
+    return data
+
+
+def _synth_inventory(param_ids: list[str], overrides: dict[str, tuple[float, float, float]] | None = None) -> dict[str, Any]:
+    bounds: dict[str, list[float]] = {}
+    defaults: dict[str, float] = {}
+    seen: set[str] = set()
+    for pid in param_ids:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        lo, base, hi = (overrides or {}).get(pid) or DEFAULT_RANGES.get(pid, (-1.0, 0.0, 1.0))
+        bounds[pid] = [lo, hi]
+        defaults[pid] = base
+    return {"bounds": bounds, "defaults": defaults}
+
+
+def _collect_cdi3(doc: dict[str, Any], param_ids: list[str], overrides: dict[str, tuple[float, float, float]]) -> None:
+    params = doc.get("Parameters")
+    if not isinstance(params, list):
+        raise ValueError("Invalid DisplayInfo Parameters list")
+    for item in params:
+        if not isinstance(item, dict) or not isinstance(item.get("Id"), str) or not item["Id"]:
+            raise ValueError("Invalid DisplayInfo parameter entry")
+        pid = item["Id"]
+        param_ids.append(pid)
+        if all(k in item for k in ("Min", "Max", "Default")):
+            lo, hi, base = scalar(item["Min"]), scalar(item["Max"]), scalar(item["Default"])
+            if lo <= base <= hi and lo < hi:
+                overrides[pid] = (lo, base, hi)
+
+
+def load_inventory(path: Path) -> dict[str, Any]:
+    _common.clear_dir_cache()
+    doc = read_json(path, allow_symlink=True)
+    if "bounds" in doc and "defaults" in doc:
+        return doc
+
+    param_ids: list[str] = []
+    overrides: dict[str, tuple[float, float, float]] = {}
+
+    if path.name.lower().endswith(".cdi3.json") or ("Parameters" in doc and "FileReferences" not in doc):
+        _collect_cdi3(doc, param_ids, overrides)
+        return _synth_inventory(param_ids, overrides)
+
+    if path.name.lower().endswith(".model3.json") or "FileReferences" in doc:
+        root = path.resolve().parent
+        refs = doc.get("FileReferences")
+        if not isinstance(refs, dict):
+            raise ValueError("Invalid FileReferences in .model3.json")
+
+        if refs.get("DisplayInfo") is not None:
+            if not isinstance(refs["DisplayInfo"], str):
+                raise ValueError("Invalid DisplayInfo reference")
+            _collect_cdi3(read_json(inside(root, refs["DisplayInfo"])), param_ids, overrides)
+
+        groups = doc.get("Groups")
+        if groups is not None:
+            if not isinstance(groups, list):
+                raise ValueError("Invalid Groups list in .model3.json")
+            for group in groups:
+                if isinstance(group, dict) and group.get("Target") == "Parameter":
+                    ids = group.get("Ids", [])
+                    if not isinstance(ids, list) or any(not isinstance(x, str) or not x for x in ids):
+                        raise ValueError("Invalid Group parameter Ids")
+                    param_ids.extend(ids)
+
+        if refs.get("Physics") is not None:
+            if not isinstance(refs["Physics"], str):
+                raise ValueError("Invalid Physics reference")
+            phys = read_json(inside(root, refs["Physics"]))
+            settings = phys.get("PhysicsSettings", [])
+            if not isinstance(settings, list):
+                raise ValueError("Invalid PhysicsSettings list")
+            for group in settings:
+                if not isinstance(group, dict):
+                    raise ValueError("Invalid PhysicsSettings entry")
+                inputs = group.get("Input", [])
+                if not isinstance(inputs, list):
+                    raise ValueError("Invalid Physics Input list")
+                for src in inputs:
+                    if isinstance(src, dict) and isinstance(src.get("Source"), dict) and isinstance(src["Source"].get("Id"), str):
+                        param_ids.append(src["Source"]["Id"])
+                outputs = group.get("Output", [])
+                if not isinstance(outputs, list):
+                    raise ValueError("Invalid Physics Output list")
+                for dst in outputs:
+                    if isinstance(dst, dict) and isinstance(dst.get("Destination"), dict) and isinstance(dst["Destination"].get("Id"), str):
+                        param_ids.append(dst["Destination"]["Id"])
+
+        exps = refs.get("Expressions")
+        if exps is not None:
+            if not isinstance(exps, list):
+                raise ValueError("Invalid Expressions list")
+            for exp in exps:
+                if not isinstance(exp, dict) or not isinstance(exp.get("File"), str):
+                    raise ValueError("Invalid Expression entry")
+                exp_doc = read_json(inside(root, exp["File"]))
+                exp_params = exp_doc.get("Parameters", [])
+                if not isinstance(exp_params, list):
+                    raise ValueError("Invalid Expression Parameters list")
+                for row in exp_params:
+                    if isinstance(row, dict) and isinstance(row.get("Id"), str) and row["Id"]:
+                        param_ids.append(row["Id"])
+
+        motions = refs.get("Motions")
+        if motions is not None:
+            if not isinstance(motions, dict):
+                raise ValueError("Invalid Motions map")
+            for group_rows in motions.values():
+                if not isinstance(group_rows, list):
+                    raise ValueError("Invalid Motion group list")
+                for m in group_rows:
+                    if not isinstance(m, dict) or not isinstance(m.get("File"), str):
+                        raise ValueError("Invalid Motion entry")
+                    m_doc = read_json(inside(root, m["File"]))
+                    curves = m_doc.get("Curves", [])
+                    if not isinstance(curves, list):
+                        raise ValueError("Invalid Motion Curves list")
+                    for curve in curves:
+                        if isinstance(curve, dict) and curve.get("Target") == "Parameter" and isinstance(curve.get("Id"), str) and curve["Id"]:
+                            param_ids.append(curve["Id"])
+
+        return _synth_inventory(param_ids, overrides)
+
+    raise ValueError("Unsupported input; expected inventory JSON, .cdi3.json, or .model3.json")
+
+
+def _normalize_mapping(mapping: dict[str, str | None]) -> dict[str, str | None]:
+    if not isinstance(mapping, dict):
+        raise ValueError("Role mapping must be a JSON object")
+    normalized: dict[str, str | None] = {}
+    for raw_role, key in mapping.items():
+        role = ALIASES.get(raw_role, raw_role)
+        if role not in AXES:
+            raise ValueError(f"Unknown control role: {raw_role}")
+        if role in normalized:
+            raise ValueError(f"Conflicting role mapping for {role}")
+        normalized[role] = key
+    return normalized
+
+
+def _extract_profile_poses(doc: dict[str, Any]) -> list[dict[str, float]]:
+    raw_list = doc.get("regression_poses", [])
+    if not isinstance(raw_list, list):
+        raise ValueError("Invalid 'regression_poses' list in profile")
+    pinned: list[dict[str, float]] = []
+    for entry in raw_list:
+        pose_obj = entry.get("pose") if isinstance(entry, dict) and isinstance(entry.get("pose"), dict) else entry
+        if not isinstance(pose_obj, dict) or not pose_obj:
+            raise ValueError("Invalid regression pose entry in profile")
+        pinned.append({str(k): scalar(v) for k, v in pose_obj.items()})
+    return pinned
+
+
+def build(
+    info: dict[str, Any],
+    mapping: dict[str, str | None],
+    *,
+    pinned_poses: list[dict[str, float]] | None = None,
+) -> tuple[list[dict[str, float]], list[str]]:
     if not isinstance(info, dict):
         raise ValueError("Expected a pose inventory object")
-    if not isinstance(mapping, dict) or mapping.keys() - AXES.keys():
-        raise ValueError("Unknown control role")
-    ids = {**AXES, **mapping}
-    bounds, defaults = info["bounds"], info["defaults"]
+    norm_map = _normalize_mapping(mapping)
+    bounds, defaults = info.get("bounds"), info.get("defaults")
     if not isinstance(bounds, dict) or not isinstance(defaults, dict):
         raise ValueError("Need bounds and defaults from the same model")
-    for role, key in mapping.items():
+
+    for role, key in norm_map.items():
         if key is not None and (not isinstance(key, str) or key not in bounds):
             raise ValueError("Mapped ID not present for " + role)
+
+    ids: dict[str, str | None] = dict(AXES)
+    for role, candidates in FALLBACK_IDS.items():
+        if role not in norm_map:
+            for cand in candidates:
+                if cand in bounds:
+                    ids[role] = cand
+                    break
+    ids.update(norm_map)
+
     enabled = {role: key for role, key in ids.items() if key and key in bounds}
     if len(set(enabled.values())) != len(enabled):
         raise ValueError("Two roles cannot share a parameter in this diagnostic")
-    ranges = {}
+
+    ranges: dict[str, tuple[float, float, float]] = {}
     for role, key in list(enabled.items()):
-        lo, hi = map(scalar, bounds[key])
-        if role not in mapping and (key not in defaults or lo == hi):
+        pair = bounds[key]
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError("Bad bounds pair for " + role)
+        lo, hi = scalar(pair[0]), scalar(pair[1])
+        if role not in norm_map and (key not in defaults or lo == hi):
             del enabled[role]
             continue
         if key not in defaults:
@@ -59,34 +302,24 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, l
         ranges[role] = (lo, base, hi)
 
     poses: list[dict[str, float]] = []
-    used = set()
+    used: set[tuple[tuple[str, float], ...]] = set()
 
     def push(**fractions: float) -> None:
-        # Negative fractions point to Min, positive to Max. All unrelated axes
-        # in this subset return to their own default at every step.
-        # Project a combined test onto supported roles. A rig with yaw and
-        # jaw but no smile axis still needs yaw + jaw, in both directions.
+        if len(poses) >= MAX_POSES - 1:
+            return
         if fractions and not any(role in enabled for role in fractions):
             return
-        row = {}
+        row: dict[str, float] = {}
         for role, key in enabled.items():
             low, base, high = ranges[role]
             f = fractions.get(role, 0.0)
             val = base + abs(f) * ((low if f < 0 else high) - base)
             row[key] = max(low, min(high, val))
-        identity = tuple(row.values())
+        identity = tuple(sorted(row.items()))
         if row and identity not in used:
             used.add(identity)
             poses.append(row)
 
-    push()
-    for role in enabled:
-        push(**{role: -1.0})
-        push(**{role: 1.0})
-    for yaw, pitch in product((-1, -0.5, 0, 0.5, 1), repeat=2):
-        push(yaw=yaw, pitch=pitch)
-    # At a pinned default the usual sampling direction can produce only rest.
-    # Probe the available range without assigning a meaning to either endpoint.
     def excursion(role: str, fraction: float) -> float:
         if role in ranges:
             low, base, high = ranges[role]
@@ -94,41 +327,132 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list, l
                 return -fraction
         return fraction
 
-    for yaw in (-1, -0.8, 0, 0.8, 1):
-        for form, mouth in product((-0.7, 0, 0.7), (0, 0.05, 0.18, 0.55, 1)):
-            push(yaw=yaw, form=form, open=excursion("open", mouth))
-        for left, right in [(-1, -1), (-1, 0), (0, -1), (-0.5, -0.5)]:
-            lids = dict(left=excursion("left", left), right=excursion("right", right))
-            push(yaw=yaw, **lids)
-            for look in (-1, 1):
-                push(yaw=yaw, look=look, **lids)
-        for sign in (-1, 1):
-            push(yaw=yaw, pitch=0.6, roll=0.7 * sign, body=-0.6 * sign)
-        push(yaw=yaw, pitch=-0.6, left=excursion("left", -0.55),
-             right=excursion("right", -0.55), form=0.7, open=excursion("open", 0.25))
+    push()
+
+    for axis in ("yaw", "pitch", "roll"):
+        if axis in enabled:
+            push(**{axis: -1.0})
+            push(**{axis: 1.0})
+
+    if "yaw" in enabled and "pitch" in enabled:
+        for y in (-1.0, 1.0):
+            for p in (-1.0, 1.0):
+                push(yaw=y, pitch=p, body_x=-0.7 * y, body_y=0.7 * p, body_z=-0.7 * y * p)
+
+    if "eye_l" in enabled or "eye_r" in enabled:
+        push(eye_l=excursion("eye_l", -1.0), eye_r=excursion("eye_r", -1.0))
+        if "eye_l" in enabled:
+            push(eye_l=excursion("eye_l", -1.0))
+        if "eye_r" in enabled:
+            push(eye_r=excursion("eye_r", -1.0))
+    if "brow_l" in enabled or "brow_r" in enabled:
+        push(brow_l=excursion("brow_l", 1.0), brow_r=excursion("brow_r", 1.0))
+        push(brow_l=excursion("brow_l", -1.0), brow_r=excursion("brow_r", -1.0))
+        if "brow_l" in enabled and "brow_r" in enabled:
+            push(brow_l=excursion("brow_l", 1.0), brow_r=excursion("brow_r", -1.0))
+
+    if "look_x" in enabled:
+        push(look_x=-1.0)
+        push(look_x=1.0)
+    if "look_y" in enabled:
+        push(look_y=-1.0)
+        push(look_y=1.0)
+    if "look_x" in enabled or "look_y" in enabled:
+        push(yaw=-0.8, look_x=1.0, look_y=0.6)
+        push(yaw=0.8, look_x=-1.0, look_y=-0.6)
+
+    if "form" in enabled or "open" in enabled:
+        push(form=0.8, open=excursion("open", 0.6))
+        push(form=-0.8, open=excursion("open", -1.0))
+    if "jaw" in enabled or "funnel" in enabled:
+        push(jaw=excursion("jaw", 1.0), funnel=excursion("funnel", 1.0), open=excursion("open", 0.8))
+    if "pucker" in enabled or "cheek" in enabled:
+        push(pucker=excursion("pucker", 1.0), cheek=excursion("cheek", 1.0))
+
+    if "yaw" in enabled and ("open" in enabled or "eye_l" in enabled or "eye_r" in enabled):
+        for y in (-1.0, 1.0):
+            push(yaw=y, form=0.7, open=excursion("open", 0.5))
+            push(yaw=y, pitch=-0.4, open=excursion("open", 1.0),
+                 eye_l=excursion("eye_l", -1.0), eye_r=excursion("eye_r", -1.0))
+
+    for role, key in enabled.items():
+        if len({p[key] for p in poses}) < 2:
+            push(**{role: -1.0})
+            push(**{role: 1.0})
+
     if len(poses) < 2:
         raise ValueError("No variable axis. Check the explicit role mapping.")
-    # Explicit neutral frame for reuse by players that have no restoration step.
+
+    if pinned_poses:
+        for p_raw in pinned_poses:
+            row = poses[0].copy()
+            matched = False
+            for key, raw_val in p_raw.items():
+                if key not in bounds:
+                    continue
+                pair = bounds[key]
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    continue
+                lo, hi = scalar(pair[0]), scalar(pair[1])
+                row[key] = max(lo, min(hi, scalar(raw_val)))
+                matched = True
+            identity = tuple(sorted(row.items()))
+            if matched and identity not in used:
+                used.add(identity)
+                poses.append(row)
+
     poses.append(poses[0].copy())
     return poses, sorted(AXES.keys() - enabled.keys())
 
 
+def _write_poses_json(out_path: Path, data: Any, *, force: bool = False) -> None:
+    out_dir = out_path.parent
+    if not out_dir.is_dir():
+        raise ValueError(f"Output directory does not exist: {out_dir}")
+    if _is_link(out_path):
+        raise ValueError(f"Symlink or junction output target is not allowed: {out_path}")
+    if not force:
+        with out_path.open("x", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
+        return
+    _common.atomic_write_json(out_path, data)
+
+
 def main() -> int:
-    cmd = argparse.ArgumentParser(description=__doc__)
-    cmd.add_argument("inventory", type=Path, help="cubism_pose.py output")
-    cmd.add_argument("--map", type=Path, help="Optional object from role to model ID, null disables a role")
-    cmd.add_argument("--out", type=Path, required=True, help="New path, never overwrite")
+    cmd = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    cmd.add_argument("inventory", type=Path, help="cubism_pose.py inventory, .cdi3.json, or .model3.json")
+    cmd.add_argument("--map", type=Path, help="Optional JSON mapping role names to parameter IDs (null disables a role)")
+    cmd.add_argument("--profile", type=Path, help="Optional qa_profile.json containing pinned false_pass regression poses")
+    cmd.add_argument("--out", type=Path, required=True, help="Output JSON path")
+    cmd.add_argument("-f", "--force", action="store_true", help="Overwrite existing --out regular file atomically")
     args = cmd.parse_args()
     try:
-        info = json.loads(args.inventory.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
-        mapping = json.loads(args.map.read_text(encoding="utf-8-sig"), object_pairs_hook=unique) if args.map else {}
-        frames, skipped = build(info, mapping)
-        with args.out.open("x", encoding="utf-8") as out:
-            json.dump(frames, out, ensure_ascii=False, allow_nan=False, indent=2)
+        info = load_inventory(args.inventory)
+        profile_doc = read_json(args.profile) if args.profile else {}
+        mapping = read_json(args.map) if args.map else (
+            profile_doc["role_map"] if isinstance(profile_doc.get("role_map"), dict) else {}
+        )
+        pinned = _extract_profile_poses(profile_doc) if profile_doc else None
+        frames, skipped = build(info, mapping, pinned_poses=pinned)
+        _write_poses_json(args.out, frames, force=args.force)
         print(f"{len(frames)} poses. Skipped roles: {', '.join(skipped) or 'none'}")
         return 0
     except (ValueError, TypeError, OSError, KeyError, OverflowError, RecursionError) as exc:
-        print("No valid new plan. Check input and output path.", type(exc).__name__, file=sys.stderr)
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "errors": [f"Failed to plan poses ({type(exc).__name__}): {exc}"],
+                    "craft_remediation": (
+                        "Pass a valid cubism_pose.py inventory, .cdi3.json, or .model3.json with >= 1 variable parameter axis.\n"
+                        "Write --out to a non-symlinked regular file path (add --force to overwrite an existing file)."
+                    ),
+                },
+                ensure_ascii=True,
+                allow_nan=False,
+            ),
+            file=sys.stderr,
+        )
         return 2
 
 

@@ -1,53 +1,44 @@
-# Draw the shot before cutting it
+# Art Direction and Separation
 
-## Select the drawing
+## Anti-Attractor Bounds
 
-Build the live character from **one selected illustration**. After a [clean restart](direction.md), draw a new master. Use an explicitly permitted style benchmark only for the approved traits, such as line weight or color. Keep its pixels, cutouts, traces and all retired production assets out of the build.
+- NEVER symmetrize signature hair parts, moles, or smile slants -> record characteristic asymmetry before cutting and preserve it in `qa_profile.json`.
+- NEVER leave white/black cutout matte under soft edges -> flood straight-alpha foreground RGB through semi-transparent margins (`rgb_matte_halo = 0`).
+- NEVER add vertices to fix missing paint -> extend PSD paint beyond max turn plus physics overshoot.
 
-Read the face first at its actual display size. Identify what makes the character recognizable through a smile, disappointment and a quiet wait. Trace the rhythm of lid and brow, the distance from nose to mouth and chin, the slant of the smile, the outer mass of the hair and the open spaces around it. Record a characteristic asymmetry the rig must keep.
+## Contrastive Micro-Pairs
 
-Keep three uses distinct.
+- ❌ Cast shadow baked onto moving hair lock -> ✅ Lock moves freely while separate shadow clips onto receiving skin.
+- ❌ Independent L/R eye rescaling to force fit -> ✅ Trace source canvas -> crop -> model canvas -> atlas UV to fix registration.
 
-| Use | What to inspect |
-|---|---|
-| Guide | If needed, sketch the difficult intermediate or endpoint, including neck and shoulders. Plan the cuts and decide which eye corner disappears first and which contour replaces the far cheek. |
-| Production instance | Follow the chosen revision into its separated layers and the actual imported model. Check the moving face at the same scale as the drawing. |
-| Paired proof | Compare the master with the rebuilt neutral. For formal adoption reserve an independent oblique before fitting and compare it with the live model at matching pose, gaze, expression and scale. A fitting study cannot serve as the reserve. |
+## Select the Drawing
 
-When generating a new illustration for a rig, specify the camera, silhouette, expression, material and crop in plain visual terms. Keep hair tips, crown and shoulder contacts in frame. Do not use labels, panels, effects, extreme perspective or a pre-baked wink to disguise a difficult neutral. Separate the deliverable art from the annotated cut plan.
-
-## Separate by motion, occlusion and light
-
-For a **flat JPG or PNG**, keep an untouched copy for comparison. Extract visible paint and reconstruct what the composite hides. For **layered art**, toggle each layer and mask to find baked shadows, shared ink and incomplete surfaces. Preserve the editable master and prepare a separate RGB 8-bit PSD for import at the original canvas size and color profile.
-
-Cut where two surfaces move differently. Draw each part continuously from its attachment through the visible shape and past the furthest reveal. Size the hidden margin by sweeping the intended turn, expression and any motion overshoot together. Check the attachment as carefully as the free edge.
-
-| Moving edge | Extend the hidden drawing | Witness of correct motion |
+| Role | Purpose | Constraint |
 |---|---|---|
-| Fringe and temple | Scalp, skin above brow, ear insertion and nape | Hair and cast move together while the shadow stays on the receiving surface |
-| Lid and gaze | Whites, iris, pupil, lower and upper lines, closed lid and skin | The aperture reveals the iris without squeezing it into a line |
-| Lips and jaw | Resting skin, lip lines, cavity, teeth and tongue where required | A single opening seals even if the corner stays raised |
-| Turn and shrug | Under-jaw shadow, neck, lapel, knot seat and strap roots | The collar follows the torso while the neck can turn above it |
-| Hand and prop | Complete cheek, wrist, sleeve and hidden object edges | A hand can release without removing a slice of the face |
+| Master illustration | Single source of truth for neutral paint | Keep hair tips, crown, and shoulder contacts inside frame |
+| Cut-plan guide | Overlap sketch for neck, far cheek, eye corner | Keep guide layers out of deliverable 8-bit RGB PSD |
+| Reserved oblique | Untouched likeness check held outside fitting | Never trace or warp directly from reserved proof art |
 
-## Assign each visible edge
+## Separate by Motion, Occlusion and Light
 
-At the hardest contact, name the owner of each stroke, what it covers and where it ends. For example, where a lash crosses in front of a side lock and the lock covers the ear, keep the lash ink on the lid, the hair edge on the lock and the ear rim behind it. Remove any copy baked into the surface below. Follow the actual overlap as it changes. A lock drives the location of its cast shadow. Clip that shadow to the receiving skin and check that it leaves the skin cleanly.
+- Keep an untouched flat master; prepare import art as **8-bit RGB `.psd`** at original canvas scale and run [`scripts/psd_preflight.py`](model-psd-audit.md) (`--strict`).
 
-Preserve visible opaque paint. Keep reconstructed areas editable. Avoid applying already composited blush and shadows twice. Inspect soft edges against light, dark and saturated backgrounds. If a colored matte follows the edge across backgrounds, restore the foreground color under partial alpha while preserving the soft coverage.
+| Moving Contact | Hidden Paint Extension | Correct Motion Witness |
+|---|---|---|
+| Fringe and temple | Scalp, supra-brow skin, ear root, nape | Lock and shadow move together; shadow clips to skin |
+| Lid and gaze | Full sclera, iris, pupil, lid lines, closed skin | Aperture reveals iris without squashing into a slit |
+| Lips and jaw | Closed skin, lip strokes, oral cavity, teeth, tongue | Seam seals cleanly even while corners stay raised |
+| Neck turn and shrug | Sub-jaw shadow, neck column, collar seat, straps | Collar tracks torso while neck turns above it |
+| Hand and prop | Complete cheek, wrist, sleeve interior, prop back | Hand releases without removing a slice of face |
 
-Register new paint to local anatomy and verify a landmark outside the fit. Distinguish character sides from screen sides. For a displaced detail trace one point from source canvas through crop, model canvas, atlas texel and UV and back. Reject a cut that needs independent resizing of both eyes to fit.
+## Assign Each Visible Edge
 
-## Prove the import
+- Give each crossing stroke one owner (lash on lid, hair edge on lock, ear rim behind) and erase duplicate ink below.
+- Test soft edges over light, dark, and saturated backdrops; extend island RGB locally before atlas packing.
 
-Import the smallest working group that includes the difficult contact, its backing paint and masks. Disable automatic motion. Alternate the rebuilt region with the same crop of the master. Move the covering part aside, inspect the exposed surface, then return through contact. Toggle each contributor and its shadow separately with the [edge test](paired-tests.md#isolate-a-visible-edge). Check adjacent frames for gaps, doubled ink, colored rims and a displaced root. A failed contact blocks wider separation until the same test and its return pass.
+## Prove the Import
 
-Compare the full reassembly with the master at the same scale. On a copy, hide hair and its shadows. Check the scalp, ears and nape in both turns and changes of pitch. Restore the tied mass, fringe, moving locks, shadows and ornaments in stages under identical input. Hold the body and turn the head, then hold the head and move the body. Patterns must travel with their support.
-
-Keep stable IDs on reimport. Compare the changed group on a copy with the previous version. Check positions, margins, parents, keyforms, masks, order, opacity and packed textures. If a neighboring item changes, restore the copy and isolate the cause.
-
-## Place the mesh around the failure
-
-Place vertices on changes of curvature, narrow tips, pressure points and shared edges. Support thickness on the inside. Inspect nearby keys and in-between poses for a fold, exposed transparent margin or a thin stretched triangle. More vertices cannot restore missing paint. Extend the source if the revealed area reaches the cut.
-
-Fix visible geometry before increasing texture density. Test one close lash and a distant hair tip across resolutions. For a packed-only rim inspect padding, sampling and alpha convention. Extend RGB locally within its own island. Keep the original layout and normalized UVs when substituting denser textures. Regenerate the substitution when the source cut, coverage or packing changes.
+- Import the smallest contact group (covering part + backing skin + mask) with automatic motion off before wider separation.
+- Sweep covering part aside and back through neutral with the [edge toggle test](paired-tests.md#isolate-a-visible-edge), checking gaps, double ink, and root slip.
+- Hide hair/shadows on a copy to verify bare scalp, ears, and nape across yaw/pitch, then restore masses in stages.
+- Keep ArtMesh IDs stable on reimport; place vertices along curvature breaks, narrow tips, and seams before increasing texture size.
