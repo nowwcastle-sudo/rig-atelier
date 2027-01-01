@@ -26,3 +26,5 @@ __pycache__/
 *.moc3
 *.glb
 !/LICENSE
+!/README.md
+!/README.ko.md
