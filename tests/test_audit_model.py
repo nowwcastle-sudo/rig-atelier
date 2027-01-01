@@ -439,6 +439,44 @@ class TestModelPackageAndVBridger(unittest.TestCase):
             dump_json(self.dir / "A.vtube.json", {"FileReferences": cfg})
             self.assertTrue(audit_model.audit(self.spec)["errors"])
 
+    def test_clipping_mask_cap_cubism53_and_cdi3_parity(self):
+        moc_53 = bytearray(256)
+        moc_53[0:4] = b"MOC3"
+        moc_53[4] = 5
+        moc_53[5] = 0
+        c_off, v_off = 0x50, 0xB0
+        struct.pack_into("<II", moc_53, 0x40, c_off, v_off)
+        struct.pack_into("<6I", moc_53, c_off, 2, 4, 2, 1, 8, 3)
+        struct.pack_into("<I", moc_53, c_off + 17 * 4, 42)
+        struct.pack_into("<II", moc_53, c_off + 20 * 4, 2, 1)
+        struct.pack_into("<5fB", moc_53, v_off, 1000.0, 0.5, 0.5, 2.0, 2.0, 0)
+        (self.dir / "A.moc3").write_bytes(bytes(moc_53))
+
+        self.refs["DisplayInfo"] = "A.cdi3.json"
+        dump_json(self.dir / "A.cdi3.json", {
+            "Parameters": [{"Id": "Jaw"}, {"Id": "ParamAngleX"}],
+            "Parts": [{"Id": "PartFace"}],
+        })
+        dump_json(self.dir / "smile.exp3.json", {
+            "Parameters": [{"Id": "Jaw", "Value": 0.4, "Blend": "Overlay"}],
+        })
+        self.vts["ParameterSettings"] = [{"Input": "", "OutputLive2D": "ParamHiddenVts"}]
+        dump_json(self.dir / "A.vtube.json", self.vts)
+        dump_json(self.spec, {"FileReferences": self.refs, "Offscreen": [{"Id": "Off0"}]})
+
+        res = audit_model.audit(self.spec)
+        self.assertEqual(res["errors"], [])
+        by_kind = {item["kind"]: item for item in res["review"]}
+        self.assertIn("clipping_mask_cap_exceeded", by_kind)
+        self.assertEqual(by_kind["clipping_mask_cap_exceeded"]["mask_count"], 42)
+        self.assertIn("cubism53_runtime_incompatibility", by_kind)
+        self.assertIn("offscreen_drawing", by_kind["cubism53_runtime_incompatibility"]["features"])
+        self.assertIn("expression_blend:Overlay", by_kind["cubism53_runtime_incompatibility"]["features"])
+        self.assertIn("cdi3_parameter_count_mismatch", by_kind)
+        self.assertIn("cdi3_part_count_mismatch", by_kind)
+        self.assertIn("absent_from_display_info", by_kind)
+        self.assertIn("ParamHiddenVts", by_kind["absent_from_display_info"]["ids"])
+
 
 class TestSecurityPathContainment(unittest.TestCase):
     def setUp(self):

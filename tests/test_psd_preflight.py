@@ -136,10 +136,14 @@ def build_psd(
             per_layer_channels.append(
                 (-1, _encode_channel(alpha_bytes, lw, lh, comp, inject_noop=inject_noop))
             )
+        rgb = layer.get("rgb")
         for ch_id in (0, 1, 2):
+            ch_pixels = rgb[ch_id] if rgb is not None else bytes([128] * (lw * lh))
             per_layer_channels.append(
-                (ch_id, _encode_channel(bytes([128] * (lw * lh)), lw, lh, comp, inject_noop=inject_noop))
+                (ch_id, _encode_channel(ch_pixels, lw, lh, comp, inject_noop=inject_noop))
             )
+        if layer.get("rgb_first"):
+            per_layer_channels = per_layer_channels[1:] + per_layer_channels[:1]
 
         layer_info.extend(struct.pack(">iiiiH", top, left, bottom, right, len(per_layer_channels)))
         for ch_id, blob in per_layer_channels:
@@ -519,6 +523,95 @@ class PsdPreflightTests(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertTrue(data["ok"])
         self.assertEqual(data["canvas"], [8, 8])
+
+    def test_rgb_matte_halo_and_numpy_stdlib_exact_parity(self) -> None:
+        w, h = 16, 16
+        alpha = bytearray(w * h)
+        for y in range(4, 12):
+            for x in range(4, 12):
+                alpha[y * w + x] = 255
+        for y in range(3, 13):
+            for x in range(3, 13):
+                if alpha[y * w + x] == 0:
+                    alpha[y * w + x] = 64
+
+        white_bleed_r = bytearray([50] * (w * h))
+        white_bleed_g = bytearray([60] * (w * h))
+        white_bleed_b = bytearray([80] * (w * h))
+        dark_bleed_r = bytearray([210] * (w * h))
+        dark_bleed_g = bytearray([170] * (w * h))
+        dark_bleed_b = bytearray([150] * (w * h))
+        for i, a in enumerate(alpha):
+            if a == 64:
+                white_bleed_r[i] = white_bleed_g[i] = white_bleed_b[i] = 248
+                dark_bleed_r[i] = dark_bleed_g[i] = dark_bleed_b[i] = 8
+
+        clean_white = bytes([245] * (w * h))
+        clean_dark = bytes([12] * (w * h))
+        orphan_alpha = bytearray(w * h)
+        for x in (1, 4, 7, 10, 13):
+            orphan_alpha[2 * w + x] = 180
+            orphan_alpha[12 * w + x] = 8
+
+        layers = [
+            {
+                "name": "HairWhiteMatte",
+                "top": 0, "left": 0, "bottom": h, "right": w,
+                "compression": 3, "rgb_first": True,
+                "alpha": bytes(alpha),
+                "rgb": (bytes(white_bleed_r), bytes(white_bleed_g), bytes(white_bleed_b)),
+            },
+            {
+                "name": "SkinDarkMatte",
+                "top": 0, "left": 0, "bottom": h, "right": w,
+                "compression": 2,
+                "alpha": bytes(alpha),
+                "rgb": (bytes(dark_bleed_r), bytes(dark_bleed_g), bytes(dark_bleed_b)),
+            },
+            {
+                "name": "ScleraCleanWhite",
+                "top": 0, "left": 0, "bottom": h, "right": w,
+                "compression": 1,
+                "alpha": bytes(alpha),
+                "rgb": (clean_white, clean_white, clean_white),
+            },
+            {
+                "name": "LashCleanBlack",
+                "top": 0, "left": 0, "bottom": h, "right": w,
+                "compression": 0,
+                "alpha": bytes(alpha),
+                "rgb": (clean_dark, clean_dark, clean_dark),
+            },
+            {
+                "name": "OrphanAndFringe",
+                "top": 0, "left": 0, "bottom": h, "right": w,
+                "compression": 3,
+                "alpha": bytes(orphan_alpha),
+            },
+        ]
+        psd = self._write_psd("matte_parity.psd", build_psd(w, h, layers=layers))
+
+        buf_np = io.StringIO()
+        with redirect_stdout(buf_np):
+            rc_np = psd_preflight.main([str(psd), "--min-fringe-pixels", "4", "--strict"])
+        out_np = buf_np.getvalue()
+
+        with patch.object(psd_preflight, "_np", None):
+            buf_std = io.StringIO()
+            with redirect_stdout(buf_std):
+                rc_std = psd_preflight.main([str(psd), "--min-fringe-pixels", "4", "--strict"])
+            out_std = buf_std.getvalue()
+
+        self.assertEqual(rc_np, 1)
+        self.assertEqual(rc_std, 1)
+        self.assertEqual(out_np, out_std)
+        parsed = json.loads(out_np)
+        matte_warns = {w_item["layer"]: w_item for w_item in parsed["warnings"] if w_item["code"] == "rgb_matte_halo"}
+        self.assertEqual(set(matte_warns.keys()), {"HairWhiteMatte", "SkinDarkMatte"})
+        self.assertEqual(matte_warns["HairWhiteMatte"]["matte_kind"], "white")
+        self.assertEqual(matte_warns["SkinDarkMatte"]["matte_kind"], "dark")
+        self.assertEqual(matte_warns["HairWhiteMatte"]["count"], 36)
+        self.assertEqual(matte_warns["SkinDarkMatte"]["count"], 36)
 
 
 if __name__ == "__main__":

@@ -30,6 +30,8 @@ MOC3_VERSIONS = {
     4: "4.02",
     5: "5.00+",
 }
+SDK_CLIPPING_MASK_CAP = 36
+LEGACY_BLEND_MODES = frozenset({"Normal", "Additive", "Multiplicative", "Add", "Multiply", "Overwrite"})
 
 VBRIDGER_CORE_AXES: tuple[tuple[str, ...], ...] = (
     ("ParamMouthPucker",),
@@ -145,6 +147,19 @@ def parse_moc3(path: Path) -> Data:
         parts, deformers, warp_deformers, rotation_deformers, art_meshes, parameters = struct.unpack(
             f"{endian}6I", count_buf
         )
+        ext_avail = (canvas_info_off - count_info_off) if canvas_info_off > count_info_off else (file_size - count_info_off)
+        ext_counts: Data = {}
+        if ext_avail >= 72 and count_info_off + 72 <= file_size:
+            ext_len = min(64, ext_avail - 24, file_size - (count_info_off + 24))
+            ext_buf = stream.read(ext_len)
+            if len(ext_buf) >= 48:
+                ext_counts["drawable_masks"] = struct.unpack_from(f"{endian}I", ext_buf, 44)[0]
+            if version >= 5 and len(ext_buf) >= 64:
+                off_cnt, blend_cnt = struct.unpack_from(f"{endian}II", ext_buf, 56)
+                if off_cnt:
+                    ext_counts["offscreen_drawables"] = off_cnt
+                if blend_cnt:
+                    ext_counts["extended_blend_drawables"] = blend_cnt
 
         stream.seek(canvas_info_off)
         canvas_buf = stream.read(21)
@@ -171,6 +186,7 @@ def parse_moc3(path: Path) -> Data:
             "rotation_deformers": rotation_deformers,
             "art_meshes": art_meshes,
             "parameters": parameters,
+            **ext_counts,
         },
         "canvas": {
             "pixels_per_unit": ppu,
@@ -319,25 +335,48 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
                 linked(val)
 
     metadata: Data = {}
+    di_loaded = False
     di_ref = refs.get("DisplayInfo")
     if di_ref is not None and di_ref != "":
         if not isinstance(di_ref, str):
             missing.append("Invalid 'FileReferences.DisplayInfo' reference")
         else:
+            prev_err = len(missing)
             metadata = linked(di_ref)
+            di_loaded = len(missing) == prev_err and bool(metadata)
 
     ids: list[str] = []
     params_raw = metadata.get("Parameters", [])
     if not isinstance(params_raw, list):
         missing.append("Invalid 'Parameters' list in DisplayInfo")
+        di_loaded = False
     else:
         for idx, x in enumerate(params_raw):
             if not isinstance(x, dict) or not isinstance(x.get("Id"), str) or not x["Id"]:
                 missing.append(f"Invalid DisplayInfo parameter entry at index {idx}")
+                di_loaded = False
                 continue
             ids.append(x["Id"])
     if len(ids) != len(set(ids)):
         review.append({"kind": "display_id_duplicate"})
+
+    if "Parts" in metadata:
+        parts_raw = metadata.get("Parts")
+        if not isinstance(parts_raw, list):
+            missing.append("Invalid 'Parts' list in DisplayInfo")
+        else:
+            part_ids: list[str] = []
+            for idx, p_item in enumerate(parts_raw):
+                if not isinstance(p_item, dict) or not isinstance(p_item.get("Id"), str) or not p_item["Id"]:
+                    missing.append(f"Invalid DisplayInfo part entry at index {idx}")
+                    continue
+                part_ids.append(p_item["Id"])
+            if di_loaded and moc_info is not None and len(set(part_ids)) != moc_info["counts"]["parts"]:
+                review.append({
+                    "kind": "cdi3_part_count_mismatch",
+                    "cdi3_parts": len(set(part_ids)),
+                    "moc3_parts": moc_info["counts"]["parts"],
+                })
 
     links: dict[str, list[str]] = defaultdict(list)
     writers: dict[str, list[str]] = defaultdict(list)
@@ -562,6 +601,18 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
             asset(name)
         review.append({"kind": "vts_only_file", "file": name})
 
+    features_53: set[str] = set()
+    if moc_info is not None and moc_info["version"] >= 5:
+        if moc_info["counts"].get("offscreen_drawables", 0) > 0 or (moc_info["canvas"]["flags"] & 0x02):
+            features_53.add("offscreen_drawing")
+        if moc_info["counts"].get("extended_blend_drawables", 0) > 0 or (moc_info["canvas"]["flags"] & 0x04):
+            features_53.add("extended_blend_modes")
+    if report.get("Offscreen") or report.get("OffscreenDrawables"):
+        features_53.add("offscreen_drawing")
+    raw_blends = report.get("BlendModes")
+    if isinstance(raw_blends, list) and any(isinstance(b, str) and b not in LEGACY_BLEND_MODES for b in raw_blends):
+        features_53.add("extended_blend_modes")
+
     names = sorted(set(expressions) | {n for n in active_files if n.lower().endswith(".exp3.json")})
     for name in names:
         exp_obj = linked(name)
@@ -578,6 +629,8 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
             if not isinstance(blend, str):
                 missing.append(f"Invalid 'Blend' type in expression '{name}' for '{key}'")
                 continue
+            if blend not in LEGACY_BLEND_MODES:
+                features_53.add(f"expression_blend:{blend}")
             links[key].append(f"Expression {name} {blend}")
             if key in writers and blend == "Overwrite":
                 review.append({
@@ -622,10 +675,41 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
         if joint:
             review.append({"kind": "motion_overlap", "file": name, "ids": joint})
 
-    mentioned = set(links) | set(writers) | {k for g in chain for k in g["inputs"]}
+    mentioned = set(links) | set(writers) | vts_output_ids | {k for g in chain for k in g["inputs"]}
     mentioned.update(key for members in groups.values() for key in members)
     if ids and mentioned - set(ids):
         review.append({"kind": "absent_from_display_info", "ids": sorted(mentioned - set(ids))})
+    if di_loaded and moc_info is not None and len(set(ids)) != moc_info["counts"]["parameters"]:
+        review.append({
+            "kind": "cdi3_parameter_count_mismatch",
+            "cdi3_count": len(set(ids)),
+            "moc3_count": moc_info["counts"]["parameters"],
+            "craft_remediation": "Re-export .moc3 and .cdi3.json together so DisplayInfo parameter IDs match compiled .moc3 parameter table.",
+        })
+
+    moc_masks = moc_info["counts"].get("drawable_masks", 0) if moc_info is not None else 0
+    json_masks = 0
+    for mkey in ("ClippingMasks", "Masks"):
+        mval = report.get(mkey)
+        if isinstance(mval, list):
+            json_masks = max(json_masks, len(mval))
+    raw_mcount = report.get("ClippingMaskCount")
+    if type(raw_mcount) is int and raw_mcount > 0:
+        json_masks = max(json_masks, raw_mcount)
+    mask_count = max(moc_masks, json_masks)
+    if mask_count > SDK_CLIPPING_MASK_CAP:
+        review.append({
+            "kind": "clipping_mask_cap_exceeded",
+            "mask_count": mask_count,
+            "sdk_default_cap": SDK_CLIPPING_MASK_CAP,
+            "craft_remediation": "Merge identical mask ID lists onto shared parent parts or enable HighPrecisionMask; >36 mask permutations degrade Cubism SDK atlas subdivisions.",
+        })
+    if features_53:
+        review.append({
+            "kind": "cubism53_runtime_incompatibility",
+            "features": sorted(features_53),
+            "craft_remediation": "Bake Cubism 5.3 Offscreen Drawing and extended Blend Modes to Normal/Multiply/Additive meshes when targeting VTube Studio or legacy SDK hosts.",
+        })
 
     known_ids = set(ids) | mentioned | vts_output_ids | {k for g in chain for k in g["outputs"]}
     phys_meta = physics.get("Meta")

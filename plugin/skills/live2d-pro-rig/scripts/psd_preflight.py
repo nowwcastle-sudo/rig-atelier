@@ -17,6 +17,11 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 import _common
 
+try:
+    import numpy as _np
+except ImportError:  # pragma: no cover
+    _np = None
+
 MAX_FILE_BYTES = 512 * 1024 * 1024
 MAX_CANVAS_DIM = 30000
 MAX_PIXEL_BUDGET = 67_108_864
@@ -131,6 +136,9 @@ def _decode_zip(payload: memoryview, width: int, height: int, *, predicted: bool
         raise PreflightError("corrupt_zip_channel_data", "ZIP channel stream length mismatch or trailing bytes.")
     if not predicted:
         return raw
+    if _np is not None:
+        arr = _np.frombuffer(raw, dtype=_np.uint8).reshape((height, width))
+        return (_np.cumsum(arr, axis=1, dtype=_np.uint64) & 0xFF).astype(_np.uint8).tobytes()
     out = bytearray(raw)
     for y in range(height):
         start = y * width
@@ -196,11 +204,38 @@ def _analyze_alpha_pixels(
     height: int,
     fringe_alpha_max: int,
 ) -> tuple[bool, int, int]:
+    is_zero, orphan, fringe, _ = _analyze_alpha_and_edge(alpha, width, height, fringe_alpha_max)
+    return is_zero, orphan, fringe
+
+
+def _analyze_alpha_and_edge(
+    alpha: bytes,
+    width: int,
+    height: int,
+    fringe_alpha_max: int,
+) -> tuple[bool, int, int, bool]:
+    if _np is not None:
+        arr = _np.frombuffer(alpha, dtype=_np.uint8).reshape((height, width))
+        if not bool(arr.any()):
+            return True, 0, 0, False
+        pad = _np.zeros((height + 2, width + 2), dtype=_np.uint8)
+        pad[1:-1, 1:-1] = arr
+        nb_max = _np.maximum.reduce([
+            pad[:-2, :-2], pad[:-2, 1:-1], pad[:-2, 2:],
+            pad[1:-1, :-2],                pad[1:-1, 2:],
+            pad[2:, :-2],  pad[2:, 1:-1],  pad[2:, 2:],
+        ])
+        orphan_count = int(((arr > 0) & (nb_max == 0)).sum())
+        fringe_count = int(((arr >= 1) & (arr <= fringe_alpha_max) & (nb_max < 200)).sum()) if fringe_alpha_max >= 1 else 0
+        has_semi_edge = bool(((arr >= 1) & (arr <= 180) & (nb_max >= 200)).any())
+        return False, orphan_count, fringe_count, has_semi_edge
+
     if alpha.count(0) == len(alpha):
-        return True, 0, 0
+        return True, 0, 0, False
     rows = [alpha[y * width : (y + 1) * width] for y in range(height)]
     orphan_count = 0
     fringe_count = 0
+    has_semi_edge = False
     fringe_re = (
         re.compile(b"[" + b"".join(re.escape(bytes([c])) for c in range(1, fringe_alpha_max + 1)) + b"]")
         if fringe_alpha_max >= 1
@@ -236,8 +271,96 @@ def _analyze_alpha_pixels(
                 )
                 if not has_core:
                     fringe_count += 1
+                else:
+                    has_semi_edge = True
 
-    return False, orphan_count, fringe_count
+        if not has_semi_edge:
+            for x, a_val in enumerate(row):
+                if 1 <= a_val <= 180:
+                    x0 = max(0, x - 1)
+                    x1 = min(width, x + 2)
+                    if (
+                        (x > 0 and row[x - 1] >= 200)
+                        or (x + 1 < width and row[x + 1] >= 200)
+                        or (above is not None and any(b >= 200 for b in above[x0:x1]))
+                        or (below is not None and any(b >= 200 for b in below[x0:x1]))
+                    ):
+                        has_semi_edge = True
+                        break
+
+    return False, orphan_count, fringe_count, has_semi_edge
+
+
+def _analyze_rgb_matte_halo(
+    alpha: bytes,
+    r_ch: bytes,
+    g_ch: bytes,
+    b_ch: bytes,
+    width: int,
+    height: int,
+) -> tuple[int, int]:
+    if _np is not None:
+        a = _np.frombuffer(alpha, dtype=_np.uint8).reshape((height, width))
+        r = _np.frombuffer(r_ch, dtype=_np.uint8).reshape((height, width))
+        g = _np.frombuffer(g_ch, dtype=_np.uint8).reshape((height, width))
+        b = _np.frombuffer(b_ch, dtype=_np.uint8).reshape((height, width))
+        rgb_sum = r.astype(_np.uint16) + g.astype(_np.uint16) + b.astype(_np.uint16)
+        core = a >= 200
+        semi = (a >= 1) & (a <= 180)
+
+        def _nb_any(mask: Any) -> Any:
+            p = _np.zeros((height + 2, width + 2), dtype=_np.bool_)
+            p[1:-1, 1:-1] = mask
+            return (
+                p[:-2, :-2] | p[:-2, 1:-1] | p[:-2, 2:]
+                | p[1:-1, :-2] | p[1:-1, 2:]
+                | p[2:, :-2] | p[2:, 1:-1] | p[2:, 2:]
+            )
+
+        white = semi & (r >= 235) & (g >= 235) & (b >= 235) & _nb_any(core & (rgb_sum <= 570))
+        dark = semi & (r <= 20) & (g <= 20) & (b <= 20) & _nb_any(core & (rgb_sum >= 195))
+        return int(white.sum()), int(dark.sum())
+
+    white_cnt = 0
+    dark_cnt = 0
+    for y in range(height):
+        row_off = y * width
+        a_row = alpha[row_off : row_off + width]
+        if a_row == b"\x00" * width or a_row == b"\xff" * width:
+            continue
+        y0 = max(0, y - 1)
+        y1 = min(height, y + 2)
+        for x, a_val in enumerate(a_row):
+            if not (1 <= a_val <= 180):
+                continue
+            idx = row_off + x
+            rv, gv, bv = r_ch[idx], g_ch[idx], b_ch[idx]
+            is_white = rv >= 235 and gv >= 235 and bv >= 235
+            is_dark = rv <= 20 and gv <= 20 and bv <= 20
+            if not (is_white or is_dark):
+                continue
+            x0 = max(0, x - 1)
+            x1 = min(width, x + 2)
+            matched = False
+            for ny in range(y0, y1):
+                noff = ny * width
+                for nx in range(x0, x1):
+                    if ny == y and nx == x:
+                        continue
+                    nidx = noff + nx
+                    if alpha[nidx] >= 200:
+                        nsum = r_ch[nidx] + g_ch[nidx] + b_ch[nidx]
+                        if (is_white and nsum <= 570) or (is_dark and nsum >= 195):
+                            matched = True
+                            break
+                if matched:
+                    break
+            if matched:
+                if is_white:
+                    white_cnt += 1
+                else:
+                    dark_cnt += 1
+    return white_cnt, dark_cnt
 
 
 def _parse_psd_bytes(
@@ -435,36 +558,47 @@ def _parse_psd_bytes(
                 "is_zero_alpha": False,
                 "orphan_pixels": 0,
                 "fringe_pixels": 0,
+                "matte_halo_pixels": 0,
+                "matte_kind": None,
             }
         )
 
     for rec in records:
         lw = rec["width"]
         lh = rec["height"]
+        ch_views: dict[int, memoryview] = {}
         for ch_id, ch_len in rec["ch_specs"]:
             if ch_len < 2:
                 raise PreflightError("invalid_channel_data", f"Channel {ch_id} block smaller than 2 bytes.")
             if pos + ch_len > layer_info_end:
                 raise PreflightError("truncated_channel_data", f"Channel {ch_id} data exceeds Layer Info.")
-            ch_view = data[pos : pos + ch_len]
+            ch_views[ch_id] = data[pos : pos + ch_len]
             pos += ch_len
-            if not rec["is_divider"] and ch_id == -1 and lw > 0 and lh > 0:
-                if lw > MAX_CANVAS_DIM or lh > MAX_CANVAS_DIM or lw * lh > MAX_PIXEL_BUDGET:
-                    raise PreflightError(
-                        "layer_pixel_budget_exceeded",
-                        f"Layer '{rec['name']}' bounds {lw}x{lh} exceed pixel safety budget.",
-                    )
-                alpha = _decode_alpha_channel(ch_view, lw, lh)
-                is_zero_alpha, orphan_count, fringe_count = _analyze_alpha_pixels(
-                    alpha,
-                    lw,
-                    lh,
-                    fringe_alpha_max,
+        if not rec["is_divider"] and -1 in ch_views and lw > 0 and lh > 0:
+            if lw > MAX_CANVAS_DIM or lh > MAX_CANVAS_DIM or lw * lh > MAX_PIXEL_BUDGET:
+                raise PreflightError(
+                    "layer_pixel_budget_exceeded",
+                    f"Layer '{rec['name']}' bounds {lw}x{lh} exceed pixel safety budget.",
                 )
-                rec["has_alpha"] = True
-                rec["is_zero_alpha"] = is_zero_alpha
-                rec["orphan_pixels"] = orphan_count
-                rec["fringe_pixels"] = fringe_count
+            alpha = _decode_alpha_channel(ch_views[-1], lw, lh)
+            is_zero_alpha, orphan_count, fringe_count, has_semi_edge = _analyze_alpha_and_edge(
+                alpha,
+                lw,
+                lh,
+                fringe_alpha_max,
+            )
+            rec["has_alpha"] = True
+            rec["is_zero_alpha"] = is_zero_alpha
+            rec["orphan_pixels"] = orphan_count
+            rec["fringe_pixels"] = fringe_count
+            if not is_zero_alpha and has_semi_edge and all(cid in ch_views for cid in (0, 1, 2)):
+                r_ch = _decode_alpha_channel(ch_views[0], lw, lh)
+                g_ch = _decode_alpha_channel(ch_views[1], lw, lh)
+                b_ch = _decode_alpha_channel(ch_views[2], lw, lh)
+                w_halo, d_halo = _analyze_rgb_matte_halo(alpha, r_ch, g_ch, b_ch, lw, lh)
+                rec["matte_halo_pixels"] = w_halo + d_halo
+                if w_halo or d_halo:
+                    rec["matte_kind"] = "mixed" if (w_halo and d_halo) else ("white" if w_halo else "dark")
 
     return width, height, depth, color_mode, layer_count, records
 
@@ -476,6 +610,7 @@ def analyze_psd(
     fringe_alpha_max: int = 16,
     min_orphan_pixels: int = 4,
     min_fringe_pixels: int = 16,
+    min_matte_pixels: int = 16,
 ) -> dict[str, Any]:
     report: dict[str, Any] = {
         "file": str(path),
@@ -494,9 +629,9 @@ def analyze_psd(
     if not (0 <= fringe_alpha_max < 200):
         report["errors"].append({"code": "invalid_argument", "message": "--fringe-alpha-max must be in 0..199."})
         return report
-    if min_orphan_pixels < 1 or min_fringe_pixels < 1:
+    if min_orphan_pixels < 1 or min_fringe_pixels < 1 or min_matte_pixels < 1:
         report["errors"].append(
-            {"code": "invalid_argument", "message": "--min-orphan-pixels and --min-fringe-pixels must be >= 1."}
+            {"code": "invalid_argument", "message": "--min-orphan-pixels, --min-fringe-pixels, and --min-matte-pixels must be >= 1."}
         )
         return report
 
@@ -629,6 +764,21 @@ def analyze_psd(
                     }
                 )
 
+            matte_count = rec["matte_halo_pixels"]
+            if matte_count >= min_matte_pixels:
+                mkind = rec["matte_kind"] or "mixed"
+                warnings.append(
+                    {
+                        "code": "rgb_matte_halo",
+                        "layer": name,
+                        "index": rec["index"],
+                        "count": matte_count,
+                        "matte_kind": mkind,
+                        "message": f"Layer '{name}' has {matte_count} semi-transparent {mkind} RGB matte halo pixels.",
+                        "craft_remediation": "Unpremultiply or flood foreground RGB into semi-transparent edge pixels before Cubism import.",
+                    }
+                )
+
         report["layers"].append(
             {
                 "index": rec["index"],
@@ -642,6 +792,7 @@ def analyze_psd(
                 "has_alpha": has_alpha,
                 "orphan_pixels": orphan_count,
                 "fringe_pixels": fringe_count,
+                "matte_halo_pixels": rec["matte_halo_pixels"],
             }
         )
 
@@ -706,6 +857,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fringe-alpha-max", type=int, default=16, help="Max alpha value treated as fringe (default: 16)")
     parser.add_argument("--min-orphan-pixels", type=int, default=4, help="Minimum orphan specks to warn (default: 4)")
     parser.add_argument("--min-fringe-pixels", type=int, default=16, help="Minimum detached fringe pixels to warn (default: 16)")
+    parser.add_argument("--min-matte-pixels", type=int, default=16, help="Minimum semi-transparent RGB matte halo pixels to warn (default: 16)")
     args = parser.parse_args(argv)
 
     result = analyze_psd(
@@ -714,6 +866,7 @@ def main(argv: list[str] | None = None) -> int:
         fringe_alpha_max=args.fringe_alpha_max,
         min_orphan_pixels=args.min_orphan_pixels,
         min_fringe_pixels=args.min_fringe_pixels,
+        min_matte_pixels=args.min_matte_pixels,
     )
     print(json.dumps(result, ensure_ascii=True, allow_nan=False, indent=2))
     if result["errors"]:
