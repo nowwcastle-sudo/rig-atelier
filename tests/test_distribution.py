@@ -115,7 +115,7 @@ class Distribution(unittest.TestCase):
         for manifest in (agy_plugin, claude_plugin, codex_plugin):
             self.assertEqual(manifest["name"], "rig-atelier")
             self.assertEqual(manifest["version"], "1.0.0")
-            self.assertEqual(manifest["license"], "MIT")
+            self.assertEqual(manifest["license"], "MIT-NC")
             self.assertEqual(manifest["author"], EXPECTED_AUTHOR)
             self.assertEqual(manifest["description"], EXPECTED_DESC)
 
@@ -127,7 +127,7 @@ class Distribution(unittest.TestCase):
         [claude_entry] = claude_market["plugins"]
         self.assertEqual(claude_entry["name"], "rig-atelier")
         self.assertEqual(claude_entry["version"], "1.0.0")
-        self.assertEqual(claude_entry["license"], "MIT")
+        self.assertEqual(claude_entry["license"], "MIT-NC")
         self.assertEqual(claude_entry["author"], EXPECTED_AUTHOR)
         self.assertEqual(claude_entry["description"], EXPECTED_DESC)
         self.assertEqual((ROOT / claude_entry["source"]).resolve(), PLUGIN.resolve())
@@ -136,7 +136,7 @@ class Distribution(unittest.TestCase):
         [codex_entry] = codex_market["plugins"]
         self.assertEqual(codex_entry["name"], "rig-atelier")
         self.assertEqual(codex_entry["version"], "1.0.0")
-        self.assertEqual(codex_entry["license"], "MIT")
+        self.assertEqual(codex_entry["license"], "MIT-NC")
         self.assertEqual(codex_entry["author"], EXPECTED_AUTHOR)
         self.assertEqual(codex_entry["description"], EXPECTED_DESC)
         self.assertEqual(codex_entry["source"]["source"], "local")
@@ -289,7 +289,7 @@ class Distribution(unittest.TestCase):
         self.assertLessEqual(repo_ratio, 0.01, f"Repo comment ratio {repo_ratio:.4f} > 0.01")
 
     def test_links_and_gfm_headings(self) -> None:
-        docs = list(PLUGIN.rglob("*.md")) + [ROOT / ".github/README.md"]
+        docs = list(PLUGIN.rglob("*.md")) + [ROOT / "README.md", ROOT / "README.ko.md"]
         for doc in docs:
             text = doc.read_text("utf-8")
             for link in re.findall(r"\]\(([^)\n]+)\)", text):

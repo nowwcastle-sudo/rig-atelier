@@ -4,7 +4,7 @@
     {
       "name": "rig-atelier",
       "version": "1.0.0",
-      "license": "MIT",
+      "license": "MIT-NC",
       "description": "Automated Live2D PSD preflight, .moc3/model3 audit, Cubism/VTube Studio pose probing, and pixel visual QA.",
       "author": {
         "name": "rig-atelier maintainers"
