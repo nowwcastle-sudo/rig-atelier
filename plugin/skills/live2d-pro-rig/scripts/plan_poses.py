@@ -242,7 +242,25 @@ def _normalize_mapping(mapping: dict[str, str | None]) -> dict[str, str | None]:
     return normalized
 
 
-def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[dict[str, float]], list[str]]:
+def _extract_profile_poses(doc: dict[str, Any]) -> list[dict[str, float]]:
+    raw_list = doc.get("regression_poses", [])
+    if not isinstance(raw_list, list):
+        raise ValueError("Invalid 'regression_poses' list in profile")
+    pinned: list[dict[str, float]] = []
+    for entry in raw_list:
+        pose_obj = entry.get("pose") if isinstance(entry, dict) and isinstance(entry.get("pose"), dict) else entry
+        if not isinstance(pose_obj, dict) or not pose_obj:
+            raise ValueError("Invalid regression pose entry in profile")
+        pinned.append({str(k): scalar(v) for k, v in pose_obj.items()})
+    return pinned
+
+
+def build(
+    info: dict[str, Any],
+    mapping: dict[str, str | None],
+    *,
+    pinned_poses: list[dict[str, float]] | None = None,
+) -> tuple[list[dict[str, float]], list[str]]:
     if not isinstance(info, dict):
         raise ValueError("Expected a pose inventory object")
     norm_map = _normalize_mapping(mapping)
@@ -284,7 +302,7 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
         ranges[role] = (lo, base, hi)
 
     poses: list[dict[str, float]] = []
-    used: set[tuple[float, ...]] = set()
+    used: set[tuple[tuple[str, float], ...]] = set()
 
     def push(**fractions: float) -> None:
         if len(poses) >= MAX_POSES - 1:
@@ -297,7 +315,7 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
             f = fractions.get(role, 0.0)
             val = base + abs(f) * ((low if f < 0 else high) - base)
             row[key] = max(low, min(high, val))
-        identity = tuple(row.values())
+        identity = tuple(sorted(row.items()))
         if row and identity not in used:
             used.add(identity)
             poses.append(row)
@@ -365,6 +383,24 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
     if len(poses) < 2:
         raise ValueError("No variable axis. Check the explicit role mapping.")
 
+    if pinned_poses:
+        for p_raw in pinned_poses:
+            row = poses[0].copy()
+            matched = False
+            for key, raw_val in p_raw.items():
+                if key not in bounds:
+                    continue
+                pair = bounds[key]
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    continue
+                lo, hi = scalar(pair[0]), scalar(pair[1])
+                row[key] = max(lo, min(hi, scalar(raw_val)))
+                matched = True
+            identity = tuple(sorted(row.items()))
+            if matched and identity not in used:
+                used.add(identity)
+                poses.append(row)
+
     poses.append(poses[0].copy())
     return poses, sorted(AXES.keys() - enabled.keys())
 
@@ -386,13 +422,18 @@ def main() -> int:
     cmd = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     cmd.add_argument("inventory", type=Path, help="cubism_pose.py inventory, .cdi3.json, or .model3.json")
     cmd.add_argument("--map", type=Path, help="Optional JSON mapping role names to parameter IDs (null disables a role)")
+    cmd.add_argument("--profile", type=Path, help="Optional qa_profile.json containing pinned false_pass regression poses")
     cmd.add_argument("--out", type=Path, required=True, help="Output JSON path")
     cmd.add_argument("-f", "--force", action="store_true", help="Overwrite existing --out regular file atomically")
     args = cmd.parse_args()
     try:
         info = load_inventory(args.inventory)
-        mapping = read_json(args.map) if args.map else {}
-        frames, skipped = build(info, mapping)
+        profile_doc = read_json(args.profile) if args.profile else {}
+        mapping = read_json(args.map) if args.map else (
+            profile_doc["role_map"] if isinstance(profile_doc.get("role_map"), dict) else {}
+        )
+        pinned = _extract_profile_poses(profile_doc) if profile_doc else None
+        frames, skipped = build(info, mapping, pinned_poses=pinned)
         _write_poses_json(args.out, frames, force=args.force)
         print(f"{len(frames)} poses. Skipped roles: {', '.join(skipped) or 'none'}")
         return 0
