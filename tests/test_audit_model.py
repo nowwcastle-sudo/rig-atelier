@@ -547,17 +547,69 @@ class TestSecurityPathContainment(unittest.TestCase):
         ws_sym = self.base / "ws_sym"
         link_model = self.base / "link.model3.json"
         broken_model = self.base / "broken.model3.json"
+        dir_sym_model = self.base / "dir_sym.model3.json"
+        nested_avatar = self.outside / "sub" / "avatar.model3.json"
         try:
             os.symlink(self.outside / "secret.png", link_file)
             os.symlink(self.outside, ws_sym, target_is_directory=True)
-            os.symlink(self.outside / "secret.model3.json", link_model)
+            os.symlink(nested_avatar, link_model)
             os.symlink(self.outside / "does_not_exist.model3.json", broken_model)
+            os.symlink(self.outside / "sub", dir_sym_model, target_is_directory=True)
         except OSError:
-            self.skipTest("OS does not allow unprivileged symlinks")
+            (self.pkg / "link.png").write_bytes(png_header(64, 64))
+            mock_valid = self.outside / "sub" / "mock_link.model3.json"
+            mock_valid.write_text(nested_avatar.read_text("utf-8"), encoding="utf-8")
+            sym_set = {
+                str(link_file),
+                str(mock_valid),
+                str(broken_model),
+                str(self.outside / "sub"),
+            }
+            orig_is_symlink = Path.is_symlink
+
+            def fake_is_symlink(p: Path) -> bool:
+                return str(p) in sym_set or orig_is_symlink(p)
+
+            with patch.object(Path, "is_symlink", fake_is_symlink):
+                code_ok, out_ok, stderr_ok = run_main_capture([str(mock_valid), "--no-vts"])
+                self.assertEqual(code_ok, 0, out_ok)
+                self.assertEqual(stderr_ok, "")
+                self.assertEqual(out_ok["errors"], [])
+
+                code_b_ok, out_b_ok, _ = run_main_capture([
+                    str(self.pkg / "valid.model3.json"), "--no-vts", "--before", str(mock_valid),
+                ])
+                self.assertEqual(code_b_ok, 0, out_b_ok)
+                self.assertEqual(out_b_ok["errors"], [])
+
+                with self.assertRaises(ValueError):
+                    audit_model.inside(self.pkg, "link.png")
+                bad_sym_pkg = self.pkg / "internal_sym.model3.json"
+                dump_json(bad_sym_pkg, {"FileReferences": {"Moc": "A.moc3", "Textures": ["link.png"]}})
+                code_pkg, out_pkg, _ = run_main_capture([str(bad_sym_pkg), "--no-vts"])
+                self.assertEqual(code_pkg, 2)
+                self.assertTrue(out_pkg["errors"])
+
+                for bad_leaf in (broken_model, self.outside / "sub"):
+                    code_bad, out_bad, stderr_bad = run_main_capture([str(bad_leaf), "--no-vts"])
+                    self.assertEqual(code_bad, 2)
+                    self.assertEqual(stderr_bad, "")
+                    self.assertTrue(out_bad["errors"])
+            return
 
         code_ws, out_ws, _ = run_main_capture([str(ws_sym / "sub" / "avatar.model3.json"), "--no-vts"])
         self.assertEqual(code_ws, 0, out_ws)
         self.assertEqual(out_ws["errors"], [])
+
+        code_leaf_ok, out_leaf_ok, _ = run_main_capture([str(link_model), "--no-vts"])
+        self.assertEqual(code_leaf_ok, 0, out_leaf_ok)
+        self.assertEqual(out_leaf_ok["errors"], [])
+
+        code_before_ok, out_before_ok, _ = run_main_capture([
+            str(self.pkg / "valid.model3.json"), "--no-vts", "--before", str(link_model),
+        ])
+        self.assertEqual(code_before_ok, 0, out_before_ok)
+        self.assertEqual(out_before_ok["errors"], [])
 
         with self.assertRaises(ValueError):
             audit_model.inside(self.pkg, "link.png")
@@ -567,7 +619,7 @@ class TestSecurityPathContainment(unittest.TestCase):
         self.assertEqual(code_pkg, 2)
         self.assertTrue(out_pkg["errors"])
 
-        for bad_leaf in (link_model, broken_model):
+        for bad_leaf in (broken_model, dir_sym_model):
             code, out_json, stderr = run_main_capture([str(bad_leaf), "--no-vts"])
             self.assertEqual(code, 2)
             self.assertEqual(stderr, "")

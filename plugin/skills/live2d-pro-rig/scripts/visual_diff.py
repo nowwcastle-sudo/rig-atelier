@@ -12,6 +12,11 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
+
 try:
     import numpy as _np
 except ImportError:  # pragma: no cover - optional acceleration only
@@ -37,32 +42,11 @@ class VisualDiffError(ValueError):
     """Raised on invalid input path, argument, PNG format, or dimension mismatch."""
 
 
-def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    is_junc = getattr(path, "is_junction", None)
-    if callable(is_junc) and is_junc():
-        return True
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode):
-        return True
-    if sys.platform == "win32" or os.name == "nt":
-        reparse_tag = getattr(st, "st_reparse_tag", 0)
-        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-        if reparse_tag in (mount_tag, symlink_tag):
-            return True
-        if not callable(is_junc) and reparse_tag == 0:
-            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
-    return False
+_is_link_or_junction = _common.is_link_or_junction
 
 
 def validate_input_path(raw_path: str | Path) -> Path:
-    """Validate that an input leaf path exists, is a regular file, and is not a symlink/junction."""
+    """Validate that an input leaf path exists, is a regular file, and is not a broken/dir symlink or junction."""
     if isinstance(raw_path, str):
         if not raw_path or "\x00" in raw_path:
             raise VisualDiffError(f"Invalid input path: {raw_path!r}")
@@ -70,15 +54,14 @@ def validate_input_path(raw_path: str | Path) -> Path:
         if len(raw_path) > len(anchor) and raw_path.endswith(("/", "\\")):
             raise VisualDiffError(f"Input path must be a regular file, not a directory path: {raw_path}")
     path = Path(raw_path)
-    if _is_link_or_junction(path):
-        raise VisualDiffError(f"Rejected symlink or junction path: {raw_path}")
-    try:
-        st = os.lstat(path)
-    except OSError as exc:
-        raise VisualDiffError(f"Cannot access input file {raw_path}: {exc}") from exc
-    if not stat.S_ISREG(st.st_mode):
+    err, size = _common.classify_leaf(path, allow_valid_symlink=True)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
+        raise VisualDiffError(f"Rejected broken/directory symlink or junction path: {raw_path}")
+    if err in ("not_found", "io_error"):
+        raise VisualDiffError(f"Cannot access input file {raw_path}")
+    if err is not None:
         raise VisualDiffError(f"Input path is not a regular file: {raw_path}")
-    if st.st_size > MAX_PNG_BYTES:
+    if size > MAX_PNG_BYTES:
         raise VisualDiffError(f"PNG file exceeds {MAX_PNG_BYTES} byte limit: {raw_path}")
     return path.resolve()
 

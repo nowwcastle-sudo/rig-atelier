@@ -377,11 +377,36 @@ class PlanPosesTests(unittest.TestCase):
             os.symlink(self.dir / "missing.json", broken_sym)
             os.symlink(nested / "hidden.cdi3.json", pkg_sym)
         except OSError:
-            pass
+            pkg_sym.write_text(cdi.read_text("utf-8"), encoding="utf-8")
+            sym_out.write_text('{"yaw":"ParamAngleX"}', encoding="utf-8")
+            sym_set = {str(cdi), str(sym_out), str(broken_sym), str(pkg_sym)}
+            orig_is_symlink = Path.is_symlink
+            with patch.object(Path, "is_symlink", lambda p: str(p) in sym_set or orig_is_symlink(p)):
+                with patch.object(planner.sys, "argv", [
+                    "plan_poses", str(cdi), "--out", str(self.dir / "mock_x1.json"),
+                ]), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(planner.main(), 0)
+                bad_model = self.dir / "sym_pkg.model3.json"
+                dump_json(bad_model, {"FileReferences": {"DisplayInfo": "pkg_sym.cdi3.json"}})
+                with self.assertRaises(ValueError):
+                    planner.load_inventory(bad_model)
+                for argv in (
+                    ["plan_poses", str(broken_sym), "--out", str(self.dir / "x_broken.json")],
+                    ["plan_poses", str(cdi), "--out", str(sym_out)],
+                    ["plan_poses", str(cdi), "--out", str(sym_out), "--force"],
+                    ["plan_poses", str(cdi), "--out", str(broken_sym), "--force"],
+                ):
+                    with patch.object(planner.sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(planner.main(), 2)
         else:
             with patch.object(planner.sys, "argv", [
                 "plan_poses", str(ws_sym / "nested" / "hidden.cdi3.json"),
                 "--out", str(ws_sym / "nested" / "sym_ws_out.json"),
+            ]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(planner.main(), 0)
+
+            with patch.object(planner.sys, "argv", [
+                "plan_poses", str(sym_in), "--out", str(self.dir / "x1.json"),
             ]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(planner.main(), 0)
 
@@ -391,7 +416,7 @@ class PlanPosesTests(unittest.TestCase):
                 planner.load_inventory(bad_model)
 
             for argv in (
-                ["plan_poses", str(sym_in), "--out", str(self.dir / "x1.json")],
+                ["plan_poses", str(broken_sym), "--out", str(self.dir / "x_broken.json")],
                 ["plan_poses", str(cdi), "--out", str(sym_out)],
                 ["plan_poses", str(cdi), "--out", str(sym_out), "--force"],
                 ["plan_poses", str(cdi), "--out", str(broken_sym), "--force"],
@@ -626,19 +651,35 @@ class CubismPoseUnitTests(unittest.TestCase):
         sym_cmo3 = self.dir / "sym.cmo3"
         broken_cmo3 = self.dir / "broken.cmo3"
         sym_poses = self.dir / "sym_poses.json"
+        broken_poses = self.dir / "broken_poses.json"
         sym_tok = self.dir / "sym_tok.json"
         try:
             os.symlink(target, ws_sym, target_is_directory=True)
             os.symlink(self.path, sym_cmo3)
             os.symlink(self.dir / "missing.cmo3", broken_cmo3)
             os.symlink(nested / "poses.json", sym_poses)
+            os.symlink(self.dir / "missing_poses.json", broken_poses)
             os.symlink(tok_file, sym_tok)
         except OSError:
-            pass
+            sym_set = {str(nested / "poses.json"), str(broken_poses), str(tok_file), str(self.path)}
+            orig_is_symlink = Path.is_symlink
+            with patch.object(Path, "is_symlink", lambda p: str(p) in sym_set or orig_is_symlink(p)):
+                self.assertEqual(client.read_poses(nested / "poses.json"), [{"Turn": 1.0}])
+                with self.assertRaises(client.CheckError):
+                    client.read_poses(broken_poses)
+                with self.assertRaises(client.CheckError):
+                    client.save_token_cache(tok_file, "cubism", "abc")
+                for argv in (
+                    ["cubism_pose", str(self.path)],
+                    ["cubism_pose", str(broken_cmo3)],
+                ):
+                    with patch.object(client.sys, "argv", argv), contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(client.main(), 2)
         else:
             self.assertEqual(client.read_poses(ws_sym / "nested" / "poses.json"), [{"Turn": 1.0}])
+            self.assertEqual(client.read_poses(sym_poses), [{"Turn": 1.0}])
             with self.assertRaises(client.CheckError):
-                client.read_poses(sym_poses)
+                client.read_poses(broken_poses)
             with self.assertRaises(client.CheckError):
                 client.save_token_cache(sym_tok, "cubism", "abc")
             for argv in (

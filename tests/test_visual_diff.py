@@ -555,16 +555,24 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         ws_sym = self.dir / "ws_sym"
         sym = self.dir / "sym_b.png"
         broken_sym = self.dir / "broken_b.png"
+        dir_sym = self.dir / "dir_sym.png"
         try:
             os.symlink(real_dir, ws_sym, target_is_directory=True)
             os.symlink(p2, sym)
             os.symlink(self.dir / "missing.png", broken_sym)
+            os.symlink(sub_dir, dir_sym, target_is_directory=True)
         except OSError:
-            pass
+            sym_set = {str(p2), str(broken_sym), str(sub_dir)}
+            orig_is_symlink = Path.is_symlink
+            with patch.object(Path, "is_symlink", lambda p: str(p) in sym_set or orig_is_symlink(p)):
+                self.assertEqual(run_main("--frames", str(p1), str(p2))[0], 0)
+                self.assertEqual(run_main("--frames", str(p1), str(broken_sym))[0], 2)
+                self.assertEqual(run_main("--frames", str(p1), str(sub_dir))[0], 2)
         else:
             self.assertEqual(run_main("--frames", str(ws_sym / "a.png"), str(ws_sym / "sub" / "b.png"))[0], 0)
-            self.assertEqual(run_main("--frames", str(p1), str(sym))[0], 2)
+            self.assertEqual(run_main("--frames", str(p1), str(sym))[0], 0)
             self.assertEqual(run_main("--frames", str(p1), str(broken_sym))[0], 2)
+            self.assertEqual(run_main("--frames", str(p1), str(dir_sym))[0], 2)
 
     def test_cli_subprocess_smoke(self) -> None:
         p1 = self.dir / "s1.png"

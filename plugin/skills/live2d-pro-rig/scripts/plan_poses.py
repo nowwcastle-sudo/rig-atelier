@@ -5,11 +5,14 @@ import argparse
 import json
 import math
 import os
-import stat
 import sys
-import tempfile
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
 
 MAX_JSON_BYTES = 16 * 1024 * 1024
 MAX_POSES = 32
@@ -69,20 +72,10 @@ DEFAULT_RANGES: dict[str, tuple[float, float, float]] = {
 }
 
 
-def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    obj: dict[str, Any] = {}
-    for key, val in pairs:
-        if key in obj:
-            raise ValueError("Duplicate mapping or inventory entry")
-        obj[key] = val
-    return obj
-
-
-def finite(raw: str) -> float:
-    val = float(raw)
-    if not math.isfinite(val):
-        raise ValueError("Non-finite JSON number")
-    return val
+unique = _common.unique
+finite = _common.finite
+_is_link = _common.is_link_or_junction
+inside = _common.inside
 
 
 def scalar(raw: Any) -> float:
@@ -91,42 +84,13 @@ def scalar(raw: Any) -> float:
     return float(raw)
 
 
-def _is_link(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    is_junc = getattr(path, "is_junction", None)
-    if callable(is_junc) and is_junc():
-        return True
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode):
-        return True
-    if sys.platform == "win32" or os.name == "nt":
-        reparse_tag = getattr(st, "st_reparse_tag", 0)
-        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-        if reparse_tag in (mount_tag, symlink_tag):
-            return True
-        if not callable(is_junc) and reparse_tag == 0:
-            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
-    return False
-
-
-def _check_safe_path(path: Path) -> Path:
-    if _is_link(path):
+def read_json(path: Path, *, allow_symlink: bool = True) -> dict[str, Any]:
+    err, size = _common.classify_leaf(path, allow_valid_symlink=allow_symlink)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
         raise ValueError(f"Symlink or junction is not allowed: {path}")
-    st = os.lstat(path)
-    if not stat.S_ISREG(st.st_mode):
+    if err is not None:
         raise ValueError(f"Expected a regular file: {path}")
-    return path
-
-
-def read_json(path: Path) -> dict[str, Any]:
-    _check_safe_path(path)
-    if os.lstat(path).st_size > MAX_JSON_BYTES:
+    if size > MAX_JSON_BYTES:
         raise ValueError(f"JSON file exceeds {MAX_JSON_BYTES} bytes: {path.name}")
     data = json.loads(
         path.read_text(encoding="utf-8-sig"),
@@ -137,35 +101,6 @@ def read_json(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"Expected a JSON object in {path.name}")
     return data
-
-
-def inside(root: Path, name: str) -> Path:
-    if (not isinstance(name, str) or not name or "\x00" in name
-            or PureWindowsPath(name).anchor or ":" in name):
-        raise ValueError("Reference escapes package root")
-    rel = name.replace("\\", "/")
-    if rel.startswith("/") or rel.endswith("/"):
-        raise ValueError("Reference escapes package root")
-    segments = rel.split("/")
-    if not segments or any(not p or p in (".", "..") or p != p.rstrip(" ") for p in segments):
-        raise ValueError("Invalid relative asset path")
-    root_resolved = root.resolve()
-    if not root_resolved.is_dir():
-        raise ValueError("Missing package root directory")
-    current = root_resolved
-    for part in segments:
-        if not current.is_dir():
-            raise ValueError("Missing asset directory")
-        if not any(entry.name == part for entry in current.iterdir()):
-            raise ValueError(f"Missing or case-mismatched asset: {name}")
-        current = current / part
-        if _is_link(current):
-            raise ValueError(f"Linked asset is not allowed: {name}")
-    resolved = current.resolve()
-    st = os.lstat(resolved)
-    if not resolved.is_relative_to(root_resolved) or not stat.S_ISREG(st.st_mode):
-        raise ValueError(f"Asset outside package root or not a file: {name}")
-    return resolved
 
 
 def _synth_inventory(param_ids: list[str], overrides: dict[str, tuple[float, float, float]] | None = None) -> dict[str, Any]:
@@ -198,7 +133,8 @@ def _collect_cdi3(doc: dict[str, Any], param_ids: list[str], overrides: dict[str
 
 
 def load_inventory(path: Path) -> dict[str, Any]:
-    doc = read_json(path)
+    _common.clear_dir_cache()
+    doc = read_json(path, allow_symlink=True)
     if "bounds" in doc and "defaults" in doc:
         return doc
 
@@ -443,31 +379,7 @@ def _write_poses_json(out_path: Path, data: Any, *, force: bool = False) -> None
         with out_path.open("x", encoding="utf-8") as handle:
             json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
         return
-
-    if os.path.lexists(out_path):
-        st = os.lstat(out_path)
-        if stat.S_ISLNK(st.st_mode) or _is_link(out_path) or not stat.S_ISREG(st.st_mode):
-            raise ValueError(f"Cannot overwrite non-regular or linked output target: {out_path}")
-
-    tmp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=out_dir,
-            prefix=f".{out_path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            tmp_path = Path(handle.name)
-            json.dump(data, handle, ensure_ascii=True, allow_nan=False, indent=2)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, out_path)
-        tmp_path = None
-    finally:
-        if tmp_path is not None:
-            tmp_path.unlink(missing_ok=True)
+    _common.atomic_write_json(out_path, data)
 
 
 def main() -> int:

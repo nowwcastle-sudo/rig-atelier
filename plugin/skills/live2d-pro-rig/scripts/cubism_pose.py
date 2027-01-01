@@ -13,10 +13,14 @@ import socket
 import stat
 import struct
 import sys
-import tempfile
 import time
 from pathlib import Path
 from typing import Any, Callable
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
 
 Record = dict[str, Any]
 Values = dict[str, float]
@@ -37,71 +41,41 @@ def number(value: object) -> float:
     return float(value)
 
 
-def unique(pairs: list[tuple[str, Any]]) -> Record:
-    out: Record = {}
-    for key, val in pairs:
-        if key in out:
-            raise CheckError("Duplicate JSON key detected.")
-        out[key] = val
-    return out
-
-
-def finite(raw: str) -> float:
-    val = float(raw)
-    if not math.isfinite(val):
-        raise CheckError("Non-finite JSON number detected.")
-    return val
+unique = _common.unique
+finite = _common.finite
+_is_link = _common.is_link_or_junction
 
 
 def _loads_strict(text: str) -> Any:
-    return json.loads(
-        text,
-        object_pairs_hook=unique,
-        parse_constant=finite,
-        parse_float=finite,
-    )
-
-
-def _is_link(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    is_junc = getattr(path, "is_junction", None)
-    if callable(is_junc) and is_junc():
-        return True
     try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode):
-        return True
-    if sys.platform == "win32" or os.name == "nt":
-        reparse_tag = getattr(st, "st_reparse_tag", 0)
-        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-        if reparse_tag in (mount_tag, symlink_tag):
-            return True
-        if not callable(is_junc) and reparse_tag == 0:
-            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
-    return False
+        return json.loads(
+            text,
+            object_pairs_hook=unique,
+            parse_constant=finite,
+            parse_float=finite,
+        )
+    except ValueError as exc:
+        raise CheckError(str(exc)) from exc
 
 
-def _check_leaf_file(path: Path, *, must_exist: bool = True, label: str = "Target path") -> None:
-    if _is_link(path):
+def _check_leaf_file(path: Path, *, must_exist: bool = True, label: str = "Target path", allow_symlink: bool = False) -> int:
+    err, size = _common.classify_leaf(path, allow_valid_symlink=allow_symlink)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
         raise CheckError(f"Symlink or junction path is not allowed: {path}")
-    if os.path.lexists(path):
-        st = os.lstat(path)
-        if not stat.S_ISREG(st.st_mode):
-            raise CheckError(f"{label} must be a regular file: {path}")
-    elif must_exist:
-        raise CheckError(f"{label} not found: {path}")
+    if err == "not_found":
+        if must_exist:
+            raise CheckError(f"{label} not found: {path}")
+        return 0
+    if err is not None:
+        raise CheckError(f"{label} must be a regular file: {path}")
+    return size
 
 
 def read_poses(path: Path | None) -> list[Values]:
     if path is None:
         return []
-    _check_leaf_file(path, must_exist=True, label="Poses file")
-    if os.lstat(path).st_size > 1_000_000:
+    size = _check_leaf_file(path, must_exist=True, label="Poses file", allow_symlink=True)
+    if size > 1_000_000:
         raise CheckError("Poses JSON must be <= 1 MB.")
     raw = _loads_strict(path.read_text(encoding="utf-8-sig"))
     if not isinstance(raw, list) or not 1 <= len(raw) <= 500:
@@ -136,32 +110,10 @@ def save_token_cache(path: Path | None, runtime: str, token: str) -> None:
         raise CheckError(f"Symlink or junction path is not allowed: {path}")
     cache = load_token_cache(path) if os.path.lexists(path) else {}
     cache[runtime] = token
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.parent.is_dir():
-        raise CheckError("Token cache parent directory is invalid.")
-    tmp_path: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            dir=path.parent,
-            prefix=f".{path.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            tmp_path = Path(handle.name)
-            if os.name == "posix":
-                os.chmod(tmp_path, 0o600)
-            handle.write(json.dumps(cache, ensure_ascii=True, indent=2))
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
-        tmp_path = None
-        if os.name == "posix":
-            os.chmod(path, 0o600)
-    finally:
-        if tmp_path is not None and not _is_link(tmp_path):
-            tmp_path.unlink(missing_ok=True)
+        _common.atomic_write_json(path, cache, mode=0o600)
+    except ValueError as exc:
+        raise CheckError(str(exc)) from exc
 
 
 class RFC6455Client:

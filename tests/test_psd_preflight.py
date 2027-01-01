@@ -474,18 +474,33 @@ class PsdPreflightTests(unittest.TestCase):
         ws_sym = self.dir / "ws_sym"
         leaf_sym = self.dir / "sym.psd"
         broken_sym = self.dir / "broken.psd"
+        dir_sym = self.dir / "dir_sym.psd"
         try:
             os.symlink(real_dir, ws_sym, target_is_directory=True)
             os.symlink(target_psd, leaf_sym)
             os.symlink(self.dir / "missing.psd", broken_sym)
+            os.symlink(real_dir, dir_sym, target_is_directory=True)
         except OSError:
-            pass
+            sym_set = {str(target_psd), str(broken_sym), str(sub_dir)}
+            orig_is_symlink = Path.is_symlink
+            with patch.object(Path, "is_symlink", lambda p: str(p) in sym_set or orig_is_symlink(p)):
+                rc_leaf_ok, out_leaf_ok = _run(target_psd)
+                self.assertEqual(rc_leaf_ok, 0, out_leaf_ok)
+                self.assertTrue(out_leaf_ok["ok"])
+                for bad_sym in (broken_sym, sub_dir):
+                    rc_bad, out_bad = _run(bad_sym)
+                    self.assertEqual(rc_bad, 2)
+                    self.assertEqual(out_bad["errors"][0]["code"], "unsafe_path")
         else:
             rc_ws_sym, out_ws_sym = _run(ws_sym / "sub" / "nested.psd")
             self.assertEqual(rc_ws_sym, 0)
             self.assertTrue(out_ws_sym["ok"])
 
-            for bad_sym in (leaf_sym, broken_sym):
+            rc_leaf_ok, out_leaf_ok = _run(leaf_sym)
+            self.assertEqual(rc_leaf_ok, 0)
+            self.assertTrue(out_leaf_ok["ok"])
+
+            for bad_sym in (broken_sym, dir_sym):
                 rc_sym, out_sym = _run(bad_sym)
                 self.assertEqual(rc_sym, 2)
                 self.assertEqual(out_sym["errors"][0]["code"], "unsafe_path")

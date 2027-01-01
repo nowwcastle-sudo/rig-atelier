@@ -10,8 +10,13 @@ import stat
 import struct
 import sys
 from collections import defaultdict
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
+
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
 
 Data = dict[str, Any]
 FADE_FIELDS = ("FadeInTime", "FadeOutTime")
@@ -42,56 +47,24 @@ VBRIDGER_CORE_AXES: tuple[tuple[str, ...], ...] = (
 )
 
 
-def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    is_junc = getattr(path, "is_junction", None)
-    if callable(is_junc) and is_junc():
-        return True
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode):
-        return True
-    if sys.platform == "win32" or os.name == "nt":
-        reparse_tag = getattr(st, "st_reparse_tag", 0)
-        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-        if reparse_tag in (mount_tag, symlink_tag):
-            return True
-        if not callable(is_junc) and reparse_tag == 0:
-            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
-    return False
+_is_link_or_junction = _common.is_link_or_junction
+unique = _common.unique
+finite = _common.finite
+inside = _common.inside
 
 
-def _validate_regular_non_link(path: Path) -> None:
-    if _is_link_or_junction(path):
+def _validate_read_leaf(path: Path, *, allow_symlink: bool = True) -> None:
+    err, _ = _common.classify_leaf(path, allow_valid_symlink=allow_symlink)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
         raise ValueError(f"Symlink or junction path is not allowed: {path.name or path}")
-    st = os.lstat(path)
-    if not stat.S_ISREG(st.st_mode):
+    if err == "not_found":
+        raise FileNotFoundError(f"File not found: {path}")
+    if err is not None:
         raise ValueError(f"Path is not a regular file: {path.name or path}")
 
 
-def unique(pairs: list[tuple[str, Any]]) -> Data:
-    result: Data = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON key: {key}")
-        result[key] = value
-    return result
-
-
-def finite(value: str) -> float:
-    result = float(value)
-    if not math.isfinite(result):
-        raise ValueError("Non-finite JSON number")
-    return result
-
-
-def read(path: Path) -> Data:
-    _validate_regular_non_link(path)
+def read(path: Path, *, allow_symlink: bool = True) -> Data:
+    _validate_read_leaf(path, allow_symlink=allow_symlink)
     with path.open("rb") as stream:
         raw = stream.read(MAX_JSON_BYTES + 1)
     if len(raw) > MAX_JSON_BYTES:
@@ -107,35 +80,6 @@ def read(path: Path) -> Data:
     return value
 
 
-def inside(root: Path, name: str) -> Path:
-    if (not isinstance(name, str) or not name or "\x00" in name
-            or PureWindowsPath(name).anchor or ":" in name):
-        raise ValueError("Reference outside model package")
-    rel = name.replace("\\", "/")
-    if rel.startswith("/") or rel.endswith("/"):
-        raise ValueError("Reference outside model package")
-    segments = rel.split("/")
-    if not segments or any(not t or t in (".", "..") or t != t.rstrip(" ") for t in segments):
-        raise ValueError("Invalid relative asset reference")
-    root_resolved = root.resolve()
-    if not root_resolved.is_dir():
-        raise ValueError("Missing package root directory")
-    current = root_resolved
-    for part in segments:
-        if not current.is_dir():
-            raise ValueError("Invalid directory component in reference")
-        if not any(entry.name == part for entry in current.iterdir()):
-            raise ValueError("Path case mismatch or missing reference")
-        current = current / part
-        if _is_link_or_junction(current):
-            raise ValueError("Linked or junction asset is not allowed")
-    resolved = current.resolve()
-    st = os.lstat(resolved)
-    if not resolved.is_relative_to(root_resolved) or not stat.S_ISREG(st.st_mode):
-        raise ValueError("Missing file or reference outside model package")
-    return resolved
-
-
 def signature(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -145,7 +89,7 @@ def signature(path: Path) -> str:
 
 
 def png_size(path: Path) -> list[int]:
-    _validate_regular_non_link(path)
+    _validate_read_leaf(path, allow_symlink=False)
     with path.open("rb") as stream:
         data = stream.read(24)
     if len(data) != 24 or not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
@@ -157,7 +101,7 @@ def png_size(path: Path) -> list[int]:
 
 
 def parse_moc3(path: Path) -> Data:
-    _validate_regular_non_link(path)
+    _validate_read_leaf(path, allow_symlink=False)
     with path.open("rb") as stream:
         st = os.fstat(stream.fileno())
         if not stat.S_ISREG(st.st_mode):
@@ -285,9 +229,10 @@ def _empty_report(model_name: str, errors: list[str]) -> Data:
 def audit(model: Path, *, use_vts: bool = True) -> Data:
     if not model.name.lower().endswith(".model3.json"):
         raise ValueError("Expected a .model3.json file path")
-    _validate_regular_non_link(model)
+    _common.clear_dir_cache()
+    _validate_read_leaf(model, allow_symlink=True)
     root = model.resolve().parent
-    report = read(model)
+    report = read(model, allow_symlink=True)
     missing: list[str] = []
     review: list[Data] = []
     hashes: dict[str, str] = {}
@@ -313,7 +258,7 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
         f = asset(name)
         if f:
             try:
-                return read(f)
+                return read(f, allow_symlink=False)
             except (OSError, ValueError, UnicodeDecodeError, RecursionError) as exc:
                 missing.append(f"Failed to parse JSON '{name}': {exc}")
         return {}
@@ -435,7 +380,7 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
         vt_path = asset(vtname)
         if vt_path:
             try:
-                vt = read(vt_path)
+                vt = read(vt_path, allow_symlink=False)
             except (OSError, ValueError, UnicodeDecodeError, RecursionError) as exc:
                 missing.append(f"Failed to parse JSON '{vtname}': {exc}")
             else:

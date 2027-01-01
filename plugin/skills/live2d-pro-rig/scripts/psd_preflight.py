@@ -12,6 +12,11 @@ import zlib
 from pathlib import Path
 from typing import Any
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+import _common
+
 MAX_FILE_BYTES = 512 * 1024 * 1024
 MAX_CANVAS_DIM = 30000
 MAX_PIXEL_BUDGET = 67_108_864
@@ -43,42 +48,19 @@ class PreflightError(Exception):
         self.message = message
 
 
-def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    is_junc = getattr(path, "is_junction", None)
-    if callable(is_junc) and is_junc():
-        return True
-    try:
-        st = os.lstat(path)
-    except OSError:
-        return False
-    if stat.S_ISLNK(st.st_mode):
-        return True
-    if sys.platform == "win32" or os.name == "nt":
-        reparse_tag = getattr(st, "st_reparse_tag", 0)
-        mount_tag = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
-        symlink_tag = getattr(stat, "IO_REPARSE_TAG_SYMLINK", 0xA000000C)
-        if reparse_tag in (mount_tag, symlink_tag):
-            return True
-        if not callable(is_junc) and reparse_tag == 0:
-            reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
-            return bool(getattr(st, "st_file_attributes", 0) & reparse_attr)
-    return False
+_is_link_or_junction = _common.is_link_or_junction
 
 
 def _validate_input_path(path: Path) -> None:
-    if _is_link_or_junction(path):
-        raise PreflightError("unsafe_path", f"Symlinks and NTFS junctions are not allowed: {path}")
-    try:
-        st = os.lstat(path)
-    except FileNotFoundError:
-        raise PreflightError("file_not_found", f"Input PSD does not exist: {path}") from None
-    except OSError as exc:
-        raise PreflightError("io_error", f"Cannot access input PSD: {exc}") from exc
-    if not stat.S_ISREG(st.st_mode):
+    err, size = _common.classify_leaf(path, allow_valid_symlink=True)
+    if err in ("junction", "symlink", "broken_symlink", "dir_symlink"):
+        raise PreflightError("unsafe_path", f"Broken/directory symlinks and NTFS junctions are not allowed: {path}")
+    if err == "not_found":
+        raise PreflightError("file_not_found", f"Input PSD does not exist: {path}")
+    if err == "io_error":
+        raise PreflightError("io_error", f"Cannot access input PSD: {path}")
+    if err == "not_regular":
         raise PreflightError("not_regular_file", f"Input path is not a regular file: {path}")
-    size = st.st_size
     if size > MAX_FILE_BYTES:
         raise PreflightError(
             "file_too_large",

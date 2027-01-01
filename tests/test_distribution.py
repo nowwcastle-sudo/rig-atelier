@@ -189,7 +189,7 @@ class Distribution(unittest.TestCase):
         scripts = {p.name for p in (SKILL / "scripts").glob("*.py")}
         self.assertEqual(
             scripts,
-            {"psd_preflight.py", "audit_model.py", "plan_poses.py", "cubism_pose.py", "visual_diff.py"},
+            {"_common.py", "psd_preflight.py", "audit_model.py", "plan_poses.py", "cubism_pose.py", "visual_diff.py"},
         )
         self.assertTrue((SKILL / "agents/openai.yaml").is_file())
 
