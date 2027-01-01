@@ -1,31 +1,26 @@
-# Rehearsal Capture & Pixel Visual QA
+# Rehearsal Capture and Pixel Visual QA
 
-## Capture Discipline
+## Capture Triplet Contract
 
-Capture PNG frames at fixed canvas resolution and consistent camera zoom against a transparent or uniform background so alpha boundaries remain clean. Follow [Editor rehearsal](rehearsal.md) and [Paired tests](paired-tests.md) for isolation takes, endpoint-to-intermediate sweeps, and sampled vs real-time disclosure:
+- Capture non-interlaced PNGs (`<= 16384` px/side, `<= 64 MP`, `<= 100 MB`) at identical `[width, height]`, fixed camera zoom, and clean alpha/uniform background:
+  1. **Neutral (`neutral.png`)**: Settled default parameters.
+  2. **Symmetric L/R (`left.png`, `right.png`)**: Equal opposite turns (e.g., `ParamAngleX = -30` vs `+30`).
+  3. **Sweep (`f0.png .. fN.png`)**: Ordered frames across continuous turn, blink, or `cubism_pose.py --renderer` output.
 
-1. **Neutral baseline (`neutral.png`)**: Default parameter values after physics settles.
-2. **Symmetric pair (`left.png`, `right.png`)**: Equal and opposite head/body turns (e.g., `ParamAngleX = -30` vs `+30`).
-3. **Sequential sweep (`f0.png f1.png ...`)**: Ordered frames across a continuous turn, blink, or mouth sweep.
-
-## Automated Pixel QA (`visual_diff.py`)
+## Spatial ROI/IOD Pixel QA & Closed-Loop Calibration (`visual_diff.py`)
 
 ```sh
-python -B scripts/visual_diff.py --neutral neutral.png --left left.png --right right.png --frames f0.png f1.png f2.png --strict
+python -B scripts/visual_diff.py --neutral neutral.png --left left.png --right right.png --frames f0.png f1.png f2.png [--psd character.psd] [--profile .rig-atelier/qa_profile.json | --no-profile] --strict
+python -B scripts/visual_diff.py --neutral neutral.png --left left.png --right right.png --record-feedback false_positive --pose-id yaw_30 --asymmetric-box 3000,400,3900,2600
+python -B scripts/visual_diff.py --frames f0.png f1.png --record-feedback false_pass --pose-id lip_oblique --pose-json '{"ParamAngleX":24,"ParamMouthOpenY":0.45}'
 ```
 
-### CLI Threshold Flags
-
-- `--alpha-threshold 16`: Alpha value at or below which a pixel is treated as empty/torn when surrounded by opaque pixels (`>= 200`).
-- `--freeze-threshold 0.001`: Maximum mean absolute RGBA delta (normalized `0..1`) between consecutive frames (or `left`/`right` vs `neutral`) before flagging a frozen frame.
-- `--jump-factor 3.0`: Multiplier over median step delta/centroid shift (`>= 3` sequential frames) for flagging silhouette pop/jump anomalies (`min_jump_diff = 0.02`, `min_centroid_px = 4.0`).
-- `--asymmetry-threshold 0.15`: Maximum allowed L1 asymmetry between `|left - neutral|` and horizontally mirrored `|right - neutral|`.
-- `--tear-min-pixels 4`: Minimum count of interior low-alpha tear pixels bridged by opaque cardinal neighbors (`>= 200`) on opposite sides (or `>= 3` sides) that were opaque in `neutral`.
-- `--strict`: Exit `1` instead of `0` if any frozen frame, jump anomaly, asymmetry warning, or alpha tear is found.
-
-### Input & Output Contracts
-
-- Provide at least 2 valid non-interlaced PNG files with identical `[width, height]` (`<= 16384` px per side, `<= 67,108,864` total pixels, `<= 100 MB` file size).
-- **Leaf-only file validation**: PNG frames residing inside an NTFS junction or symlinked workspace directory pass (`exit 0`), while symlink/junction leaf files or directories/junctions passed directly as PNG arguments fail (`exit 2`).
-- `--left` and `--right` must be supplied together and require `--neutral` (or `--frames` starting with `f0.png` as reference).
-- Outputs structured JSON (`ok`, `dimensions`, `frames_analyzed`, `frozen_frames`, `jump_anomalies`, `symmetry`, `alpha_tears`, `warnings`) on `stdout`.
+| Check / Ceiling | Threshold / Invariant | Defect Caught |
+|---|---|---|
+| `frozen_frame` / `frozen_eye_roi` | `--freeze-threshold 0.001` global or 1-sided frozen eye ROI | Broken parameter binding or `Overwrite` wink lock |
+| `jump_anomaly` | `--jump-factor 3.0` over median step diff (`>=0.02`) or centroid shift (`>=4px`) | Keyform pop, draw-order snap, or frame skip |
+| `asymmetry_warning` | `--asymmetry-threshold 0.15` mirrored across `x_mid` outside `asymmetric_regions` | Unintended L/R warp imbalance (masks side-ponytail/outer parts) |
+| **Locked core facial ceilings** | `core_asymmetry <= 0.18`, `eye <= 0.025 IOD`, `mouth <= 0.035 IOD`, `jaw <= 0.045 IOD` | Non-relaxable; catches `20x20` facial glitches on `4096x4096` frames |
+| `alpha_tear` | `--alpha-threshold 16`, `--tear-min-pixels 4` bridged by `>=200` opaque neighbors | Mesh seam cracks and lip/neck gaps invisible in neutral |
+| `IOD` resolution order | `--profile` eye centroids -> `--psd` eye layers -> `0.25 * min(W, H)` (`canvas_fallback`) | Resolution-independent facial drift normalization |
+| **Two-sided `3/3` self-test gate** | Injects `4px` tear, 1-sided frozen eye, and `3.5x` facial jump in-memory before saving `qa_profile.json` | Refuses (`exit 2`) any profile edit that degrades defect recall; logs `<=500` entries in `.rig-atelier/qa_ledger.jsonl` |

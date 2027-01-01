@@ -1,41 +1,47 @@
-# PSD & Model Audit Rules
+# PSD and Model Audit Rules
 
 ## PSD Prep Standards (`psd_preflight.py`)
 
-Prepare source artwork as **8-bit RGB** `.psd` files (PSB v2, 16/32-bit channels, CMYK, and grayscale are rejected with exit `2`). See [Art direction & separation](artwork.md#separate-by-motion-occlusion-and-light) for cut margins, stroke ownership, and matte-recovery workflow before running preflight.
+- Export **8-bit RGB `.psd`** (`version 1`; PSB v2, 16/32-bit, CMYK, grayscale exit `2`). See [Art direction](artwork.md#separate-by-motion-occlusion-and-light).
+- Optional NumPy fast-path preserves **100% exact JSON parity** with pure-stdlib scanning.
 
 ```sh
-python -B scripts/psd_preflight.py character.psd --strict --fringe-alpha-max 16 --min-orphan-pixels 4 --min-fringe-pixels 16
+python -B scripts/psd_preflight.py character.psd [--strict] [--fringe-alpha-max 16] [--min-orphan-pixels 4] [--min-fringe-pixels 16] [--min-matte-pixels 16]
 ```
 
-### Layer & Naming Checklist
-
-- **Clean unique layer names**: Avoid empty names, leading/trailing whitespace, control characters, or path-unsafe characters (`/\:*?"<>|`). Section dividers (`lsct`/`lsdk` folders and `</Layer group>`) are automatically excluded from drawable checks.
-- **Unicode support**: `luni` UTF-16BE blocks override legacy Pascal names so CJK/Unicode layer names stay intact.
-- **Symmetry pairs**: Use explicit separator or CamelCase token boundaries (`_L`/`_R`, `.L`/`.R`, `-L`/`-R`, `_Left`/`_Right`, `EyeL`/`EyeR`, `LeftEye`/`RightEye`). Substrings inside ordinary words (`Copyright`, `Bright`, `All`, `Hair`) are never misclassified.
-- **Canvas & bounds**: Keep all drawable layer bounds inside `[0, 0, canvas_w, canvas_h]` (`out_of_canvas`) and remove empty (`<= 0` size) or zero-alpha layers (`empty_layer`, `zero_alpha_layer`).
-- **Clipping bases**: Never leave `clipping == 1` at the bottom of the layer stack or clipped onto a folder divider, empty layer, or zero-alpha layer (`orphan_clipping`).
-- **Alpha hygiene**:
-  - `orphan_pixels`: Isolated non-zero alpha specks whose 8 neighbors are all `alpha == 0` (flagged when count `>= --min-orphan-pixels`, default `4`).
-  - `alpha_fringe`: Detached semi-transparent halo pixels (`1 <= alpha <= --fringe-alpha-max`, default `16`) with no opaque core neighbor (`alpha >= 200`) in their 8-neighborhood (flagged when count `>= --min-fringe-pixels`, default `16`). Clean 1px anti-aliased edges next to opaque strokes pass without false positives.
+| Warning Code | Predicate | Remediation |
+|---|---|---|
+| `empty_layer_name` / `invalid_layer_name` | Blank, edge spaces, control chars, or `/\:*?"<>\|` | Rename cleanly (`luni` UTF-16BE supported) |
+| `duplicate_layer_name` | Repeated drawable name (dividers excluded) | Give every part a unique name |
+| `empty_layer` / `zero_alpha_layer` | Non-positive bounds or all-zero alpha | Remove dead layer before import |
+| `out_of_canvas` | Drawable bounds exceed `[0, 0, W, H]` | Trim or enlarge canvas |
+| `orphan_clipping` | `clipping == 1` at bottom or over divider/empty/zero base | Clip onto valid non-empty base |
+| `unmatched_symmetry_pair` | L/R token (`_L`/`_R`, `EyeL`/`EyeR`, `Left`/`Right`) missing mate | Add counterpart or drop L/R token |
+| `orphan_pixels` | Isolated `alpha > 0` specks with 8 zero neighbors (`>= 4`) | Erase stray dust specks |
+| `alpha_fringe` | Detached `1..fringe_alpha_max` halo without `>=200` core (`>= 16`) | Clean lasso remnants |
+| `rgb_matte_halo` | `1..180` alpha white (`>=235`) or dark (`<=20`) bleed next to contrasting core (`>= 16`) | Unpremultiply / flood foreground RGB |
 
 ## Model and `.moc3` Audit Rules
 
-Run `audit_model.py` on an exported model package (see [Runtime ownership & clean export](runtime.md#inspect-a-clean-export) for staging, fade comparison, and host parity checks):
+- Audit staged exports (see [Inspect a clean export](runtime.md#inspect-a-clean-export)):
 
 ```sh
 python -B scripts/audit_model.py export/model.model3.json [--before prev/model.model3.json] [--no-vts]
 ```
 
-### Package & Security Invariants
+### Package and Security Invariants
 
-- **Workspace ancestors allowed, package internals & leaves locked**: Ancestor workspace directories above the user-specified `.psd` or model root directory may be NTFS junctions or symlinks (`root.resolve()`). Every direct CLI leaf file (`.psd`, `.model3.json`, `--before`) must be a regular non-link file (symlinks, NTFS junctions, directories, or special files exit `2`).
-- **Strict package confinement**: All referenced files (`Moc`, `Textures`, `Physics`, `DisplayInfo`, `Expressions`, `Motions`, and matching `.vtube.json`) must reside inside the normalized model root directory with exact case matching.
-- Any package-internal symlink, package-internal NTFS junction, `..` traversal, drive anchor, colon, or trailing space inside referenced paths is rejected (`exit 2`).
-- JSON files are parsed strictly (UTF-8-SIG, <= 16 MB, no duplicate keys, no `NaN`/`Infinity`). Malformed or missing fields produce structured JSON errors on `stdout` (exit `2`) without unhandled tracebacks.
+- **Allowed**: Workspace ancestor junctions/symlinks and valid read-only leaf file symlinks on offline inputs (`.psd`, `.png`, `.cdi3.json`, `.model3.json`, `poses.json`, `--profile` read).
+- **Rejected (`exit 2`)**: Broken/directory symlinks, NTFS junctions as files, linked write targets (`--out`, `--token-file`, `qa_profile.json` write), live `.cmo3` symlinks, and package-internal links/`..`/anchors/case mismatches.
+- **Hygiene**: Strict JSON (`<= 16 MB`, no duplicate keys or `NaN`/`Infinity`), `.moc3 <= 128 MB`, zero `.rig-atelier/` creation on read-only runs.
 
-### `.moc3` Binary, Physics & Texture Checks
+### `.moc3`, Cubism 5.3, Clipping Mask & `.cdi3.json` Checks
 
-- Validates `b"MOC3"` magic, version (`1`=`3.00` .. `5`=`5.00+`; `>5` emits `unknown_moc3_version` in `review`, `0` fails), endian flag (`0` LE / `1` BE), and `0x40`/`0x44` section offsets for `CountInfo` (parts, deformers, warp/rotation deformers, art meshes, parameters) and `CanvasInfo` (finite `pixels_per_unit > 0`, non-negative `width`/`height`).
-- Flags oversized textures (`max(w, h) > 4096` as `oversized_texture`) and non-power-of-two dimensions (`non_pot_texture`) in `review` (`2048x4096` atlases pass cleanly).
-- Reports physics producer-order hazards (`later_physics_input`), overlapping motion/physics parameter writers (`multiple_writers`), automatic blink/lip-sync overlaps, and VBridger ARKit core axis coverage (`vbridger.coverage_ratio`, `present_axes`, `missing_core_axes`).
+| Review / Error Kind | Condition | Action |
+|---|---|---|
+| `.moc3` header & sections | `MOC3` magic, endian `0\|1`, `CountInfo`/`CanvasInfo`, `ppu > 0` | Corrupt exits `2`; `v > 5` logs `unknown_moc3_version` |
+| `oversized_texture` / `non_pot_texture` | `max(w, h) > 4096` or non-POT PNG dimensions | Downscale or pad atlas (`2048x4096` passes) |
+| `clipping_mask_cap_exceeded` | Clipping masks `> 36` Cubism SDK default cap | Share parent masks or enable `HighPrecisionMask` |
+| `cubism53_runtime_incompatibility` | Cubism 5.3 Offscreen Drawing or extended blend modes | Bake to `Normal`/`Multiply`/`Additive` for VTS/SDK 4.x |
+| `cdi3_parameter_count_mismatch` / `absent_from_display_info` | `.cdi3.json` counts or IDs diverge from `.moc3`/VTS | Re-export `.moc3` and `.cdi3.json` together |
+| `later_physics_input` / `multiple_writers` | Out-of-order physics chain or colliding parameter writers | Reorder physics groups and split writer ownership |

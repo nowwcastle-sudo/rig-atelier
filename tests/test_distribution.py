@@ -1,7 +1,9 @@
 """Distribution, hygiene, link, and standalone CLI smoke tests."""
 from __future__ import annotations
 
+import ast
 import functools
+import io
 import json
 import re
 import shutil
@@ -9,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import tokenize
 import unittest
 import zlib
 from pathlib import Path
@@ -103,12 +106,13 @@ def build_minimal_png(path: Path, width: int = 4, height: int = 4, rgba: tuple[i
 
 class Distribution(unittest.TestCase):
     def test_manifests_synchronized_1_0_0(self) -> None:
+        agy_plugin = json.loads((PLUGIN / "plugin.json").read_text("utf-8"))
         claude_plugin = json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text("utf-8"))
         codex_plugin = json.loads((PLUGIN / ".codex-plugin/plugin.json").read_text("utf-8"))
         claude_market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text("utf-8"))
         codex_market = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text("utf-8"))
 
-        for manifest in (claude_plugin, codex_plugin):
+        for manifest in (agy_plugin, claude_plugin, codex_plugin):
             self.assertEqual(manifest["name"], "rig-atelier")
             self.assertEqual(manifest["version"], "1.0.0")
             self.assertEqual(manifest["license"], "MIT")
@@ -164,10 +168,22 @@ class Distribution(unittest.TestCase):
     def test_skill_layout_and_size(self) -> None:
         skill_md = SKILL / "SKILL.md"
         self.assertTrue(skill_md.is_file())
-        raw = skill_md.read_bytes()
-        self.assertLessEqual(len(raw), 9000)
+        skill_text = skill_md.read_text("utf-8").replace("\r\n", "\n")
+        skill_lines = skill_text.splitlines()
+        self.assertLessEqual(len(skill_lines), 180)
 
-        refs = {p.name for p in (SKILL / "references").glob("*.md")}
+        fm_match = re.match(r"^---\n(.*?)\n---\n", skill_text, re.DOTALL)
+        self.assertIsNotNone(fm_match)
+        assert fm_match is not None
+        desc_lines = [ln for ln in fm_match.group(1).splitlines() if ln.startswith("description:")]
+        self.assertEqual(len(desc_lines), 1)
+        desc_val = desc_lines[0].split(":", 1)[1].strip().strip("\"'")
+        self.assertLessEqual(len(desc_val), 450)
+        self.assertNotIn("->", desc_val)
+        self.assertIsNone(re.search(r"\b1\)\s+.*\b2\)\s+", desc_val))
+
+        ref_files = sorted((SKILL / "references").glob("*.md"))
+        refs = {p.name for p in ref_files}
         self.assertEqual(
             refs,
             {
@@ -186,12 +202,89 @@ class Distribution(unittest.TestCase):
             },
         )
 
+        total_ref_bytes = 0
+        total_machine = 0
+        total_content = 0
+        for ref_path in ref_files:
+            ref_norm = ref_path.read_text("utf-8").replace("\r\n", "\n")
+            total_ref_bytes += len(ref_norm.encode("utf-8"))
+            body = re.sub(r"^---\n[\s\S]*?\n---\n", "", ref_norm, count=1)
+            in_fence = False
+            m_lines = 0
+            c_lines = 0
+            for line in body.split("\n"):
+                stripped = line.strip()
+                if stripped.startswith(("```", "~~~")):
+                    in_fence = not in_fence
+                    c_lines += 1
+                    m_lines += 1
+                    continue
+                if in_fence:
+                    c_lines += 1
+                    m_lines += 1
+                    continue
+                if not stripped or re.match(r"^#{1,6}\s", line):
+                    continue
+                if re.match(r"^\s*\|[\s:|-]+\|\s*$", line):
+                    continue
+                c_lines += 1
+                if re.match(r"^\s*\|.*\|\s*$", line):
+                    cells = [c.strip() for c in re.split(r"(?<!\\)\|", stripped.strip("|"))]
+                    if len(cells) >= 2 and all(len(c.split()) <= 25 for c in cells):
+                        m_lines += 1
+                elif re.match(r"^\s*(?:[-*+]|\d+\.)\s+", line):
+                    stops = len(re.findall(r"[.!?。]\s", line))
+                    if len(line) <= 240 and stops <= 2:
+                        m_lines += 1
+            file_density = (m_lines / c_lines) if c_lines else 1.0
+            self.assertGreaterEqual(file_density, 0.55, f"{ref_path.name} density {file_density:.3f} < 0.55")
+            total_machine += m_lines
+            total_content += c_lines
+
+        self.assertLessEqual(total_ref_bytes, 33_000)
+        agg_density = total_machine / total_content
+        self.assertGreaterEqual(agg_density, 0.60)
+
         scripts = {p.name for p in (SKILL / "scripts").glob("*.py")}
         self.assertEqual(
             scripts,
             {"_common.py", "psd_preflight.py", "audit_model.py", "plan_poses.py", "cubism_pose.py", "visual_diff.py"},
         )
+        self.assertLessEqual(len((SKILL / "scripts/_common.py").read_text("utf-8").splitlines()), 90)
         self.assertTrue((SKILL / "agents/openai.yaml").is_file())
+
+    def test_python_comment_hygiene(self) -> None:
+        exempt_re = re.compile(
+            r"^#\s*(?:noqa\b|type:\s*ignore\b|pragma:\s*no\s*cover\b|fmt:\s*(?:off|on)\b|pylint:|pyright:|ruff:|SPDX-License-Identifier:|Copyright\b)",
+            re.IGNORECASE,
+        )
+        history_re = re.compile(
+            r"(?i)(\b\d+(?:st|nd|rd|th)[- ]batch\b|\bwave\s+\d+\b|\bkept for compat\b|\blegacy shim\b|구버전|레거시 호환)"
+        )
+        banner_re = re.compile(r"^#\s*[-=~*]{4,}")
+        py_files = sorted(PLUGIN.rglob("*.py")) + sorted((ROOT / "tests").rglob("*.py"))
+        total_narrative = 0
+        total_non_blank = 0
+        for py_path in py_files:
+            src = py_path.read_text("utf-8")
+            ast.parse(src)
+            non_blank = sum(1 for ln in src.splitlines() if ln.strip())
+            narrative = 0
+            for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+                if tok.type != tokenize.COMMENT:
+                    continue
+                c_str = tok.string
+                if (tok.start[0] == 1 and c_str.startswith("#!")) or exempt_re.match(c_str):
+                    continue
+                narrative += 1
+                self.assertIsNone(history_re.search(c_str), f"History comment in {py_path}: {c_str}")
+                self.assertIsNone(banner_re.match(c_str), f"Banner comment in {py_path}: {c_str}")
+            file_ratio = (narrative / non_blank) if non_blank else 0.0
+            self.assertLessEqual(file_ratio, 0.03, f"{py_path.name} comment ratio {file_ratio:.4f} > 0.03")
+            total_narrative += narrative
+            total_non_blank += non_blank
+        repo_ratio = total_narrative / total_non_blank if total_non_blank else 0.0
+        self.assertLessEqual(repo_ratio, 0.01, f"Repo comment ratio {repo_ratio:.4f} > 0.01")
 
     def test_links_and_gfm_headings(self) -> None:
         docs = list(PLUGIN.rglob("*.md")) + [ROOT / ".github/README.md"]

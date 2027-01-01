@@ -22,7 +22,7 @@ Start with the [live2d-pro-rig skill](../plugin/skills/live2d-pro-rig/SKILL.md),
 
 ## Four Core Tools
 
-All scripts live in [`plugin/skills/live2d-pro-rig/scripts/`](../plugin/skills/live2d-pro-rig/scripts) and run offline on pure Python 3.11+ stdlib (`struct`, `zlib`, `socket`, `json`, `hashlib`). Optional Pillow/NumPy is never required. Ancestor workspace directories may be NTFS junctions or symlinks, while leaf target files and package-internal assets remain strictly confined and verified.
+All scripts live in [`plugin/skills/live2d-pro-rig/scripts/`](../plugin/skills/live2d-pro-rig/scripts) (`_common.py`, `psd_preflight.py`, `audit_model.py`, `plan_poses.py`, `cubism_pose.py`, `visual_diff.py`) and run offline on pure Python 3.11+ stdlib (`struct`, `zlib`, `socket`, `json`, `hashlib`), with optional NumPy pixel acceleration and optional `live2d-py`/`p2l-player` headless render bridges. Workspace ancestor directories and valid read-only leaf input symlinks are supported, while broken/directory symlinks, linked write targets, and package-internal links remain strictly rejected (`exit 2`).
 
 1. **PSD Binary Preflight (`psd_preflight.py`)**: Parses 8-bit RGB Adobe `.psd` headers, `luni` Unicode layer names, `lsct`/`lsdk` folders, PackBits/ZIP channels, clipping bases, L/R symmetry pairs, out-of-canvas bounds, orphan pixels, and detached alpha fringes.
 2. **Model & `.moc3` Audit (`audit_model.py`)**: Validates `.model3.json`, `.moc3` binary header/sections, `.vtube.json`, `.cdi3.json`, `.physics3.json`, `.exp3.json`, `.motion3.json`, PNG atlas sizes (`4096` / POT checks), VBridger ARKit axis coverage, and baseline diffs with strict package confinement.
