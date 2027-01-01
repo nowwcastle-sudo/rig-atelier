@@ -1106,6 +1106,181 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             self.assertTrue(rep["restored"])
             self.assertEqual(rep["runtime"], runtime)
 
+    def test_atomic_crash_backup_restore_inventory_structure_and_renderer(self):
+        cmo3 = (self.dir / "crash_test.cmo3").resolve()
+        cmo3.write_bytes(b"cmo3")
+        sdir = self.dir / ".rig-atelier"
+        sdir.mkdir(exist_ok=True)
+        live_vals = {"ParamAngleX": 1.5, "ParamMouthOpenY": 0.1}
+
+        def cub_api_54(method: str, data: dict) -> dict:
+            if method == "GetCurrentEditMode":
+                return {"EditMode": "Modeling"}
+            if method == "GetCurrentModelUID":
+                return {"ModelUID": "u54"}
+            if method == "GetDocuments":
+                return {"ModelingDocuments": [{"DocumentFilePath": str(cmo3), "Views": [{"ModelUID": "u54"}]}]}
+            if method == "GetParameters":
+                return {"Parameters": [
+                    {"Id": "ParamAngleX", "Min": -30.0, "Max": 30.0, "Default": 0.0},
+                    {"Id": "ParamMouthOpenY", "Min": 0.0, "Max": 1.0, "Default": 0.0},
+                ]}
+            if method == "GetParameterValues":
+                return {"Parameters": [{"Id": k, "Value": v} for k, v in live_vals.items()]}
+            if method == "SetParameterValues":
+                for item in data["Parameters"]:
+                    live_vals[item["Id"]] = float(item["Value"])
+                return {}
+            if method == "ClearParameterValues":
+                return {}
+            if method == "GetParameterStructure":
+                return {"Tree": [{"Id": "ParamAngleX"}]}
+            if method == "GetPartStructure":
+                return {"Parts": [{"Id": "PartHead"}]}
+            if method == "GetDeformerStructure":
+                return {"Deformers": [{"Id": "WarpHead"}]}
+            raise client.CheckError(f"MethodNotFound: {method}")
+
+        inv_rep = client.run(cub_api_54, cmo3, [], 0.02, structure=True, workspace_dir=self.dir)
+        self.assertTrue(inv_rep["structure"]["supported"])
+        self.assertIn("Parts", inv_rep["structure"]["parts"])
+        self.assertTrue((sdir / "cubism_inventory.json").is_file())
+        self.assertTrue((sdir / ".gitignore").is_file())
+
+        def cub_api_53_no_struct(method: str, data: dict) -> dict:
+            if method in ("GetParameterStructure", "GetPartStructure", "GetDeformerStructure"):
+                raise client.CheckError(f"{method} request failed")
+            return cub_api_54(method, data)
+
+        fb_rep = client.run(cub_api_53_no_struct, cmo3, [], 0.02, structure=True, workspace_dir=self.dir)
+        self.assertFalse(fb_rep["structure"]["supported"])
+        self.assertEqual(fb_rep["parameters"], 2)
+
+        dropped = False
+
+        def crashing_api(method: str, data: dict) -> dict:
+            nonlocal dropped
+            if dropped:
+                raise ConnectionError("Cubism socket already closed")
+            if method == "SetParameterValues":
+                for item in data["Parameters"]:
+                    live_vals[item["Id"]] = float(item["Value"])
+                dropped = True
+                raise ConnectionError("Cubism socket dropped mid-pose")
+            return cub_api_54(method, data)
+
+        with patch.object(client.time, "sleep"):
+            with self.assertRaises(ConnectionError):
+                client.run(crashing_api, cmo3, [{"ParamAngleX": -25.0}], 0.02, workspace_dir=self.dir)
+
+        self.assertEqual(live_vals["ParamAngleX"], -25.0)
+        bfile = sdir / "last_pose_backup.json"
+        self.assertTrue(bfile.is_file())
+        bdoc = json.loads(bfile.read_text("utf-8"))
+        self.assertFalse(bdoc["restored"])
+        self.assertEqual(bdoc["values"]["ParamAngleX"], 1.5)
+
+        with patch.object(client.time, "sleep"):
+            rec = client.restore_from_backup(cub_api_54, cmo3, bfile, runtime="cubism")
+        self.assertTrue(rec["restored"])
+        self.assertTrue(rec["restored_from_backup"])
+        self.assertAlmostEqual(live_vals["ParamAngleX"], 1.5)
+        self.assertTrue(json.loads(bfile.read_text("utf-8"))["restored"])
+
+        def vts_struct_api(mtype: str, data: dict | None = None) -> dict:
+            if mtype == "Live2DParameterListRequest":
+                return {
+                    "modelLoaded": True,
+                    "modelName": "VTS54",
+                    "modelID": "v54",
+                    "parameters": [{"name": "ParamAngleX", "min": -30.0, "max": 30.0, "defaultValue": 0.0, "value": 0.0}],
+                }
+            if mtype == "ArtMeshListRequest":
+                return {"numberOfArtMeshes": 14}
+            if mtype == "ExpressionStateRequest":
+                return {"expressions": [{"file": "smile.exp3.json", "active": False}]}
+            raise client.CheckError(mtype)
+
+        vts_rep = client.run_vts(vts_struct_api, "VTS54", [], 0.02, structure=True, workspace_dir=self.dir)
+        self.assertTrue(vts_rep["structure"]["supported"])
+        self.assertEqual(vts_rep["structure"]["art_meshes"]["numberOfArtMeshes"], 14)
+
+        cdi = self.dir / "render_char.cdi3.json"
+        dump_json(cdi, {"Parameters": [{"Id": "ParamAngleX"}, {"Id": "ParamMouthOpenY"}]})
+        visual_diff = load_script("visual_diff")
+
+        class FakeLAppModel:
+            def __init__(self) -> None:
+                self.angle = 0.0
+
+            def LoadModelJson(self, path_str: str) -> None:
+                assert Path(path_str).is_file()
+
+            def Resize(self, w: int, h: int) -> None:
+                self.w, self.h = w, h
+
+            def SetParameterValue(self, pid: str, val: float, weight: float) -> None:
+                if pid == "ParamAngleX":
+                    self.angle = val
+
+            def Update(self) -> None:
+                pass
+
+            def Draw(self) -> None:
+                pass
+
+            def ReadPixels(self, w: int, h: int) -> bytes:
+                buf = bytearray(w * h * 4)
+                x0 = max(2, min(w - 10, int(w // 2 + self.angle * 0.3)))
+                for y in range(8, 20):
+                    for x in range(x0, x0 + 8):
+                        idx = (y * w + x) * 4
+                        buf[idx : idx + 4] = bytes((200, 110, 90, 255))
+                return bytes(buf)
+
+        class FakeLive2DBackend:
+            inited = False
+            disposed = False
+
+            @classmethod
+            def init(cls) -> None:
+                cls.inited = True
+
+            @classmethod
+            def dispose(cls) -> None:
+                cls.disposed = True
+
+            LAppModel = FakeLAppModel
+
+        render_dir_1 = self.dir / "renders_l2d"
+        poses_in = [{"ParamAngleX": -20.0}, {"ParamAngleX": 0.0}, {"ParamAngleX": 20.0}]
+        r_rep = client.render_poses_offline(
+            cdi, poses_in, render_dir_1, renderer="live2d-py", width=32, height=32, backend=FakeLive2DBackend
+        )
+        self.assertTrue(FakeLive2DBackend.inited and FakeLive2DBackend.disposed)
+        self.assertEqual(r_rep["poses_rendered"], 3)
+        vd_rep = visual_diff.analyze(frames=r_rep["frames"])
+        self.assertTrue(vd_rep["ok"], vd_rep)
+
+        render_dir_2 = self.dir / "renders_p2l"
+        def fake_p2l_cb(mpath: Path, pose: dict, w: int, h: int) -> bytes:
+            buf = bytearray(w * h * 4)
+            shift = int(pose.get("ParamAngleX", 0.0) * 0.2)
+            for y in range(6, 16):
+                for x in range(10 + shift, 18 + shift):
+                    buf[(y * w + x) * 4 : (y * w + x) * 4 + 4] = bytes((120, 180, 210, 255))
+            return bytes(buf)
+
+        r_p2l = client.render_poses_offline(
+            cdi, poses_in, render_dir_2, renderer="p2l-player", width=32, height=32, backend=fake_p2l_cb
+        )
+        self.assertEqual(r_p2l["poses_rendered"], 3)
+        self.assertTrue(visual_diff.analyze(frames=r_p2l["frames"])["ok"])
+
+        with patch.object(client.shutil, "which", return_value=None):
+            with self.assertRaisesRegex(client.CheckError, "p2l-player"):
+                client.render_poses_offline(cdi, poses_in, self.dir / "no_bin", renderer="p2l-player")
+
 
 if __name__ == "__main__":
     unittest.main()

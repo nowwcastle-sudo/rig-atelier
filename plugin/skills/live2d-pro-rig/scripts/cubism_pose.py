@@ -9,11 +9,14 @@ import json
 import math
 import os
 import secrets
+import shutil
 import socket
 import stat
 import struct
+import subprocess
 import sys
 import time
+import zlib
 from pathlib import Path
 from typing import Any, Callable
 
@@ -497,6 +500,214 @@ def matches(actual: Values, expected: Values, *, tolerance: float = 1e-3) -> boo
     )
 
 
+def _resolve_state_dir(ws_dir: Path | None) -> Path | None:
+    if ws_dir is None or not ws_dir.is_dir():
+        return None
+    sdir = ws_dir / ".rig-atelier"
+    if sdir.is_dir():
+        gi = sdir / ".gitignore"
+        if not gi.exists():
+            gi.write_text(_common.GITIGNORE_BODY, encoding="utf-8")
+        return sdir
+    return _common.ensure_state_dir(ws_dir, explicit=False)
+
+
+def _write_state_json(ws_dir: Path | None, filename: str, payload: Record) -> Path | None:
+    sdir = _resolve_state_dir(ws_dir)
+    if sdir is None:
+        return None
+    dest = sdir / filename
+    try:
+        _common.atomic_write_json(dest, payload)
+    except (OSError, ValueError):
+        return None
+    return dest
+
+
+def _probe_cubism_structure(call: Call, model: Record) -> Record:
+    out: Record = {}
+    for rpc, key in (
+        ("GetParameterStructure", "parameters"),
+        ("GetPartStructure", "parts"),
+        ("GetDeformerStructure", "deformers"),
+    ):
+        try:
+            resp = call(rpc, model)
+            out[key] = resp if isinstance(resp, dict) and resp else None
+        except CheckError:
+            out[key] = None
+    out["supported"] = any(v is not None for v in out.values())
+    return out
+
+
+def _probe_vts_structure(call: Call) -> Record:
+    out: Record = {}
+    for rpc, payload, key in (
+        ("ArtMeshListRequest", {}, "art_meshes"),
+        ("ExpressionStateRequest", {"details": True}, "expressions"),
+    ):
+        try:
+            resp = call(rpc, payload)
+            out[key] = resp if isinstance(resp, dict) and resp else None
+        except CheckError:
+            out[key] = None
+    out["supported"] = any(v is not None for v in out.values())
+    return out
+
+
+def restore_from_backup(
+    call: Call,
+    target_path_or_label: Path | str,
+    backup_path: Path,
+    *,
+    runtime: str = "cubism",
+    tolerance: float = 1e-3,
+    hold: float = 0.08,
+) -> Record:
+    size = _check_leaf_file(backup_path, must_exist=True, label="Pose backup", allow_symlink=False)
+    if size > 2_000_000:
+        raise CheckError("Pose backup JSON exceeds 2 MB limit.")
+    doc = _loads_strict(backup_path.read_text(encoding="utf-8-sig"))
+    if not isinstance(doc, dict) or doc.get("runtime") != runtime:
+        raise CheckError(f"Pose backup runtime mismatch (expected {runtime}).")
+    raw_vals = doc.get("values")
+    if not isinstance(raw_vals, dict) or not raw_vals:
+        raise CheckError("Pose backup contains no baseline values.")
+    baseline: Values = {str(k): number(v) for k, v in raw_vals.items()}
+
+    if runtime == "cubism":
+        assert isinstance(target_path_or_label, Path)
+        if doc.get("file") and doc.get("file") != target_path_or_label.name:
+            raise CheckError("Pose backup file name does not match target .cmo3.")
+        uid = target(call, target_path_or_label)
+        model = {"ModelUID": uid}
+        call("SetParameterValues", {
+            **model,
+            "Parameters": [{"Id": k, "Value": v} for k, v in sorted(baseline.items())],
+        })
+        time.sleep(max(0.08, hold))
+        if target(call, target_path_or_label) != uid:
+            raise CheckError("Active document changed before clearing overrides.")
+        call("ClearParameterValues", model)
+        time.sleep(0.08)
+        rows = call("GetParameterValues", model).get("Parameters")
+        if not isinstance(rows, list):
+            raise CheckError("Invalid parameter values response after backup restore.")
+        final = {p["Id"]: number(p["Value"]) for p in rows if isinstance(p, dict) and isinstance(p.get("Id"), str)}
+        if not matches(final, baseline, tolerance=tolerance):
+            raise CheckError("Restored Cubism values do not match backup baseline.")
+        file_label = target_path_or_label.name
+    else:
+        file_label = str(target_path_or_label)
+        call("InjectParameterDataRequest", {
+            "faceFound": True,
+            "mode": "set",
+            "parameterValues": [{"id": k, "value": v} for k, v in sorted(baseline.items())],
+        })
+        time.sleep(max(0.08, hold))
+        resp = call("Live2DParameterListRequest", {})
+        raw_params = resp.get("parameters") if resp.get("modelLoaded") is True else None
+        if not isinstance(raw_params, list):
+            raise CheckError("Unable to verify VTS parameters after backup restore.")
+        final = {
+            (p.get("name") or p.get("id")): number(p["value"])
+            for p in raw_params if isinstance(p, dict) and isinstance(p.get("name") or p.get("id"), str)
+        }
+        if not matches(final, baseline, tolerance=tolerance):
+            raise CheckError("Restored VTS values do not match backup baseline.")
+
+    doc["restored"] = True
+    doc["restored_ts"] = round(time.time(), 3)
+    try:
+        _common.atomic_write_json(backup_path, doc)
+    except ValueError as exc:
+        raise CheckError(str(exc)) from exc
+    return {
+        "runtime": runtime,
+        "file": file_label,
+        "parameters": len(baseline),
+        "restored": True,
+        "restored_from_backup": True,
+    }
+
+
+def _write_rgba_png(path: Path, width: int, height: int, rgba: bytes) -> None:
+    if _is_link(path) or len(rgba) != width * height * 4:
+        raise CheckError(f"Invalid PNG render output or buffer length: {path}")
+    def _chunk(tag: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    mv = memoryview(rgba)
+    raw = b"".join(b"\x00" + bytes(mv[y * width * 4 : (y + 1) * width * 4]) for y in range(height))
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, level=1)) + _chunk(b"IEND", b""))
+
+
+def render_poses_offline(
+    model_path: Path, poses: list[Values], render_dir: Path, *,
+    renderer: str, standard: bool = False, width: int = 512, height: int = 512, backend: Any = None,
+) -> Record:
+    _check_leaf_file(model_path, must_exist=True, label="Model descriptor", allow_symlink=True)
+    if _is_link(render_dir) or (render_dir.exists() and not render_dir.is_dir()):
+        raise CheckError(f"Render output directory must be a non-linked directory: {render_dir}")
+    if width < 16 or height < 16 or width * height > 67_108_864:
+        raise CheckError("Invalid render canvas dimensions.")
+    if standard and not poses:
+        import plan_poses as planner
+        poses, _ = planner.build(planner.load_inventory(model_path), {})
+    if not poses:
+        raise CheckError("Specify --poses or --standard when using --renderer.")
+    render_dir.mkdir(parents=True, exist_ok=True)
+    written: list[str] = []
+    if renderer == "live2d-py":
+        mod = backend
+        if mod is None:
+            try:
+                import live2d.v3 as mod  # type: ignore[import-not-found]
+            except ImportError as exc:
+                raise CheckError("live2d-py is not installed; install live2d-py or export PNGs manually.") from exc
+        mod.init()
+        try:
+            inst = mod.LAppModel()
+            inst.LoadModelJson(str(model_path.resolve()))
+            inst.Resize(width, height)
+            for idx, pose in enumerate(poses):
+                for pid, val in pose.items():
+                    inst.SetParameterValue(pid, float(val), 1.0)
+                inst.Update(); inst.Draw()
+                out_png = render_dir / f"pose_{idx:03d}.png"
+                _write_rgba_png(out_png, width, height, bytes(inst.ReadPixels(width, height)))
+                written.append(str(out_png))
+        finally:
+            if hasattr(mod, "dispose"):
+                mod.dispose()
+    elif renderer == "p2l-player":
+        if callable(backend):
+            for idx, pose in enumerate(poses):
+                out_png = render_dir / f"pose_{idx:03d}.png"
+                _write_rgba_png(out_png, width, height, bytes(backend(model_path, pose, width, height)))
+                written.append(str(out_png))
+        else:
+            exe = backend if isinstance(backend, str) else (shutil.which("p2l-player") or shutil.which("p2l-cli"))
+            if not exe:
+                raise CheckError("p2l-player executable not found on PATH.")
+            for idx, pose in enumerate(poses):
+                out_png = render_dir / f"pose_{idx:03d}.png"
+                if _is_link(out_png):
+                    raise CheckError(f"Refusing linked output PNG: {out_png}")
+                proc = subprocess.run(
+                    [exe, "render", str(model_path.resolve()), "--pose-json", json.dumps(pose),
+                     "--width", str(width), "--height", str(height), "--out", str(out_png)],
+                    capture_output=True, text=True, check=False, timeout=30,
+                )
+                if proc.returncode != 0 or not out_png.is_file():
+                    raise CheckError(f"p2l-player failed on pose {idx + 1}: {proc.stderr.strip()}")
+                written.append(str(out_png))
+    else:
+        raise CheckError(f"Unsupported renderer: {renderer}")
+    return {"runtime": renderer, "renderer": renderer, "file": model_path.name, "dimensions": [width, height],
+            "poses_rendered": len(written), "frames": written, "restored": True}
+
+
 def run(
     call: Call,
     path: Path,
@@ -507,6 +718,8 @@ def run(
     tolerance: float = 1e-3,
     timeout: float = 120.0,
     allow_idle_drift: bool = False,
+    structure: bool = False,
+    workspace_dir: Path | None = None,
 ) -> Record:
     uid = target(call, path)
     model = {"ModelUID": uid}
@@ -568,8 +781,29 @@ def run(
         "samples": [],
         "restored": None,
     }
+    if structure:
+        result["structure"] = _probe_cubism_structure(call, model)
+    ws_root = workspace_dir if workspace_dir is not None else path.parent
     if not poses:
+        _write_state_json(ws_root, "cubism_inventory.json", {
+            "runtime": "cubism",
+            "file": path.name,
+            "ts": round(time.time(), 3),
+            "bounds": {k: list(v) for k, v in bounds.items()},
+            "defaults": defaults,
+            "values": before,
+        })
         return result
+
+    backup_doc: Record = {
+        "runtime": "cubism",
+        "file": path.name,
+        "ts": round(time.time(), 3),
+        "values": before,
+        "bounds": {k: list(v) for k, v in bounds.items()},
+        "restored": False,
+    }
+    backup_file = _write_state_json(ws_root, "last_pose_backup.json", backup_doc)
 
     touched = False
     start = time.monotonic()
@@ -609,6 +843,13 @@ def run(
                 if final.keys() != before.keys() or not matches(final, restore_map, tolerance=tolerance):
                     raise CheckError("Restored parameter values do not match baseline.")
                 result["restored"] = True
+                if backup_file is not None:
+                    backup_doc["restored"] = True
+                    backup_doc["restored_ts"] = round(time.time(), 3)
+                    try:
+                        _common.atomic_write_json(backup_file, backup_doc)
+                    except (OSError, ValueError):
+                        pass
             except Exception as restore_exc:
                 if primary_exc is None:
                     raise CheckError(
@@ -629,6 +870,8 @@ def run_vts(
     tolerance: float = 1e-3,
     timeout: float = 120.0,
     allow_idle_drift: bool = False,
+    structure: bool = False,
+    workspace_dir: Path | None = None,
 ) -> Record:
     def read_params() -> tuple[Record, list[Record], dict[str, tuple[float, float]], Values, Values]:
         resp = call("Live2DParameterListRequest", {})
@@ -676,8 +919,28 @@ def run_vts(
         "samples": [],
         "restored": None,
     }
+    if structure:
+        result["structure"] = _probe_vts_structure(call)
     if not poses:
+        _write_state_json(workspace_dir, "cubism_inventory.json", {
+            "runtime": "vts",
+            "file": target_label,
+            "ts": round(time.time(), 3),
+            "bounds": {k: list(v) for k, v in bounds.items()},
+            "defaults": defaults,
+            "values": before,
+        })
         return result
+
+    backup_doc: Record = {
+        "runtime": "vts",
+        "file": target_label,
+        "ts": round(time.time(), 3),
+        "values": before,
+        "bounds": {k: list(v) for k, v in bounds.items()},
+        "restored": False,
+    }
+    backup_file = _write_state_json(workspace_dir, "last_pose_backup.json", backup_doc)
 
     touched = False
     start = time.monotonic()
@@ -717,6 +980,13 @@ def run_vts(
                 if final.keys() != before.keys() or not matches(final, restore_map, tolerance=tolerance):
                     raise CheckError("Restored VTube Studio parameter values do not match baseline.")
                 result["restored"] = True
+                if backup_file is not None:
+                    backup_doc["restored"] = True
+                    backup_doc["restored_ts"] = round(time.time(), 3)
+                    try:
+                        _common.atomic_write_json(backup_file, backup_doc)
+                    except (OSError, ValueError):
+                        pass
             except Exception as restore_exc:
                 if primary_exc is None:
                     raise CheckError("Failed to verify baseline restoration in VTube Studio.") from restore_exc
@@ -732,6 +1002,13 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--standard", action="store_true", help="Generate and probe standard Live2D + VBridger poses")
     mode.add_argument("--poses", type=Path, help="Apply poses from a JSON pose array")
+    mode.add_argument("--restore-from-backup", action="store_true", help="Restore live parameters from .rig-atelier/last_pose_backup.json")
+    parser.add_argument("--backup-file", type=Path, default=None, help="Explicit pose backup JSON path for --restore-from-backup")
+    parser.add_argument("--structure", action="store_true", help="Opt-in Cubism 5.4 Alpha structure or VTS ArtMesh/Expression read-only probe")
+    parser.add_argument("--renderer", choices=("live2d-py", "p2l-player"), default=None, help="Optional offline headless pose renderer")
+    parser.add_argument("--render-dir", type=Path, default=None, help="Output directory for --renderer PNG frames")
+    parser.add_argument("--canvas-size", type=int, nargs=2, default=[512, 512], metavar=("W", "H"), help="Canvas size for --renderer (default: 512 512)")
+    parser.add_argument("--allow-live-drive", action="store_true", help="Explicit authorization flag for live parameter mutation")
     parser.add_argument("--port", type=int, default=None, help="WebSocket port (default: 22033 cubism, 8001 vts)")
     parser.add_argument("--wait", type=int, default=90, help="Approval wait timeout in seconds (1..600)")
     parser.add_argument("--hold-ms", type=int, default=90, help="Hold duration per pose in ms (20..3000)")
@@ -755,6 +1032,21 @@ def main() -> int:
 
     try:
         poses = read_poses(args.poses)
+        if args.renderer is not None:
+            if args.render_dir is None:
+                raise CheckError("--render-dir is required when --renderer is specified.")
+            report = render_poses_offline(
+                args.model,
+                poses,
+                args.render_dir,
+                renderer=args.renderer,
+                standard=args.standard,
+                width=args.canvas_size[0],
+                height=args.canvas_size[1],
+            )
+            print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))
+            return 0
+
         if args.token_file is not None:
             _check_leaf_file(args.token_file, must_exist=False, label="Token cache")
 
@@ -766,42 +1058,62 @@ def main() -> int:
             with RFC6455Client("127.0.0.1", port, "/", open_timeout=4.0, close_timeout=2.0, max_size=MAX_WS_BYTES) as ws:
                 app = CubismClient(ws)
                 app.register(args.wait, token_file=args.token_file)
-                report = run(
-                    app.call,
-                    path,
-                    poses,
-                    args.hold_ms / 1000.0,
-                    standard=args.standard,
-                    tolerance=args.tolerance,
-                    timeout=args.timeout,
-                    allow_idle_drift=args.allow_idle_drift,
-                )
+                if args.restore_from_backup:
+                    bpath = args.backup_file or (path.parent / ".rig-atelier" / "last_pose_backup.json")
+                    report = restore_from_backup(
+                        app.call, path, bpath, runtime="cubism", tolerance=args.tolerance, hold=args.hold_ms / 1000.0
+                    )
+                else:
+                    report = run(
+                        app.call,
+                        path,
+                        poses,
+                        args.hold_ms / 1000.0,
+                        standard=args.standard,
+                        tolerance=args.tolerance,
+                        timeout=args.timeout,
+                        allow_idle_drift=args.allow_idle_drift,
+                        structure=args.structure,
+                        workspace_dir=path.parent,
+                    )
         else:
             if _is_link(args.model):
                 raise CheckError(f"Symlink or junction path is not allowed: {args.model}")
+            ws_vts: Path | None = None
             if args.model.exists():
                 st = os.lstat(args.model)
                 if not stat.S_ISREG(st.st_mode):
                     raise CheckError("VTS target path must be a regular file.")
-                target_label = args.model.resolve(strict=True).name
+                resolved_vts = args.model.resolve(strict=True)
+                target_label = resolved_vts.name
+                ws_vts = resolved_vts.parent
             else:
                 raw_str = str(args.model)
                 if any(sep in raw_str for sep in ("/", "\\", ":")) or raw_str.lower().endswith(".json"):
                     raise CheckError(f"VTS target file not found: {args.model}")
                 target_label = raw_str
+                ws_vts = Path.cwd()
             with RFC6455Client("127.0.0.1", port, "/", open_timeout=4.0, close_timeout=2.0, max_size=MAX_WS_BYTES) as ws:
                 vts = VTSClient(ws)
                 vts.authenticate(args.wait, token_file=args.token_file)
-                report = run_vts(
-                    vts.call,
-                    target_label,
-                    poses,
-                    args.hold_ms / 1000.0,
-                    standard=args.standard,
-                    tolerance=args.tolerance,
-                    timeout=args.timeout,
-                    allow_idle_drift=args.allow_idle_drift,
-                )
+                if args.restore_from_backup:
+                    bpath = args.backup_file or ((ws_vts or Path.cwd()) / ".rig-atelier" / "last_pose_backup.json")
+                    report = restore_from_backup(
+                        vts.call, target_label, bpath, runtime="vts", tolerance=args.tolerance, hold=args.hold_ms / 1000.0
+                    )
+                else:
+                    report = run_vts(
+                        vts.call,
+                        target_label,
+                        poses,
+                        args.hold_ms / 1000.0,
+                        standard=args.standard,
+                        tolerance=args.tolerance,
+                        timeout=args.timeout,
+                        allow_idle_drift=args.allow_idle_drift,
+                        structure=args.structure,
+                        workspace_dir=ws_vts,
+                    )
 
         print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))
         return 0
