@@ -19,7 +19,7 @@ except ImportError:  # pragma: no cover - optional acceleration only
 
 MAX_PNG_BYTES = 100 * 1024 * 1024
 MAX_PNG_DIM = 16384
-MAX_PNG_PIXELS = 67_108_864  # 64 MP
+MAX_PNG_PIXELS = 67_108_864
 MIN_JUMP_DIFF = 0.02
 MIN_CENTROID_PX = 4.0
 
@@ -250,7 +250,6 @@ def _rows_to_rgba(
                     out_idx += 4
         return bytes(out)
 
-    # color_type == 6, bit_depth == 16
     for row in rows:
         for x in range(0, width * 8, 8):
             out[out_idx : out_idx + 4] = bytes((row[x], row[x + 2], row[x + 4], row[x + 6]))
@@ -620,7 +619,6 @@ def analyze(
             frozen_frames.append(entry)
             warnings.append({"code": "frozen_frame", **entry})
 
-    # 1. Frozen frames: consecutive frames, and left/right vs neutral (or neutral vs single frame)
     for idx in range(len(frame_entries) - 1):
         pa, ba = frame_entries[idx]
         pb, bb = frame_entries[idx + 1]
@@ -639,7 +637,6 @@ def analyze(
         check_frozen("neutral", pn, bn, "left", pl, bl)
         check_frozen("neutral", pn, bn, "right", pr, br)
 
-    # 2. Silhouette jump anomalies (>= 3 sequential frames)
     if len(frame_entries) >= 3:
         diffs: list[float] = []
         shifts: list[float] = []
@@ -677,7 +674,6 @@ def analyze(
                 jump_anomalies.append(entry)
                 warnings.append({"code": "jump_anomaly", **entry})
 
-    # 3. L/R Symmetry Deviation
     symmetry_report: dict[str, Any] | None = None
     if left_entry is not None and right_entry is not None and neutral_ref is not None:
         pn, bn = neutral_ref
@@ -696,7 +692,6 @@ def analyze(
         if asym_warn:
             warnings.append({"code": "asymmetry_warning", **symmetry_report})
 
-    # 4. Alpha tears / cracks compared to neutral_ref
     if neutral_ref is not None:
         _, bn = neutral_ref
         candidates: list[tuple[str, str, bytes]] = []

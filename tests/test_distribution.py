@@ -25,10 +25,8 @@ EXPECTED_AUTHOR = {"name": "rig-atelier maintainers"}
 
 
 def gfm_anchor(heading_text: str, counts: dict[str, int]) -> str:
-    # Strip markdown link labels `[text](url)` -> `text`, inline code/emphasis markers
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", heading_text.strip())
     text = re.sub(r"[`*_~]", "", text).lower()
-    # Keep Unicode word chars, spaces, and hyphens (strip punctuation)
     cleaned = "".join(ch for ch in text if ch.isalnum() or ch in (" ", "-", "_"))
     slug = cleaned.replace(" ", "-")
     idx = counts.get(slug, 0)
@@ -55,7 +53,6 @@ def collect_headings(md_path: Path) -> set[str]:
 
 
 def build_minimal_psd(path: Path, width: int = 4, height: int = 4) -> None:
-    # Minimal valid 8-bit RGB PSD with 1 non-empty RGBA layer (raw compression = 0)
     header = struct.pack(">4sH6sHIIHH", b"8BPS", 1, b"\x00" * 6, 4, height, width, 8, 3)
     color_mode_data = struct.pack(">I", 0)
     image_resources = struct.pack(">I", 0)
@@ -64,7 +61,7 @@ def build_minimal_psd(path: Path, width: int = 4, height: int = 4) -> None:
     ch_data = struct.pack(">H", 0) + (b"\xff" * pixel_count)
     ch_len = len(ch_data)
     channels_info = b"".join(struct.pack(">hI", cid, ch_len) for cid in (-1, 0, 1, 2))
-    pascal_name = b"\x04Body" + b"\x00" * 3  # 1 + 4 = 5 -> pad to 4-byte boundary (+3)
+    pascal_name = b"\x04Body" + b"\x00" * 3
     extra = struct.pack(">II", 0, 0) + pascal_name
     layer_record = (
         struct.pack(">iiiiH", 0, 0, height, width, 4)
@@ -84,8 +81,8 @@ def build_minimal_psd(path: Path, width: int = 4, height: int = 4) -> None:
 def build_minimal_moc3(path: Path) -> None:
     buf = bytearray(128)
     buf[0:4] = b"MOC3"
-    buf[4] = 5  # Cubism 5.00+
-    buf[5] = 0  # Little-endian
+    buf[4] = 5
+    buf[5] = 0
     count_off = 72
     canvas_off = 96
     struct.pack_into("<II", buf, 0x40, count_off, canvas_off)
@@ -233,7 +230,6 @@ class Distribution(unittest.TestCase):
             standalone = Path(tmp) / "live2d-pro-rig"
             shutil.copytree(SKILL, standalone)
 
-            # Verify zero broken local links inside standalone copy
             for doc in standalone.rglob("*.md"):
                 for link in re.findall(r"\]\(([^)\n]+)\)", doc.read_text("utf-8")):
                     if link.startswith(("https://", "http://")):

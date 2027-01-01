@@ -97,8 +97,8 @@ def build_psd(
     out = bytearray()
     out.extend(b"8BPS")
     out.extend(struct.pack(">H6sHIIHH", version, b"\x00" * 6, channels, height, width, depth, color_mode))
-    out.extend(struct.pack(">I", 0))  # Color Mode Data len
-    out.extend(struct.pack(">I", 0))  # Image Resources len
+    out.extend(struct.pack(">I", 0))
+    out.extend(struct.pack(">I", 0))
 
     if layer_mask_info_zero:
         out.extend(struct.pack(">I", 0))
@@ -153,8 +153,8 @@ def build_psd(
         layer_info.extend(struct.pack(">BBBB", opacity, clipping, flags, 0))
 
         extra = bytearray()
-        extra.extend(struct.pack(">I", 0))  # mask data
-        extra.extend(struct.pack(">I", 0))  # blending ranges
+        extra.extend(struct.pack(">I", 0))
+        extra.extend(struct.pack(">I", 0))
 
         pascal = layer.get("pascal_name", layer.get("name", "Layer")).encode("latin-1", errors="replace")[:255]
         extra.append(len(pascal))
@@ -231,7 +231,6 @@ class PsdPreflightTests(unittest.TestCase):
         return p
 
     def test_clean_psd_all_compressions_luni_and_dividers(self) -> None:
-        # 8x8 layer with clean 1px AA halo (alpha=10) adjacent to solid core (alpha=255)
         aa_alpha = bytearray(8 * 8)
         for y in range(2, 6):
             for x in range(2, 6):
@@ -282,7 +281,6 @@ class PsdPreflightTests(unittest.TestCase):
         self.assertTrue(res["ok"])
 
     def test_all_warning_types_and_strict_mode(self) -> None:
-        # Build alpha with 4 isolated orphan pixels and 16 detached fringe pixels
         orphan_alpha = bytearray(16 * 16)
         for x in (1, 4, 7, 10):
             orphan_alpha[1 * 16 + x] = 200
@@ -290,22 +288,22 @@ class PsdPreflightTests(unittest.TestCase):
         fringe_alpha = bytearray(16 * 16)
         for y in (1, 3, 5, 7):
             for x in (1, 4, 7, 10):
-                fringe_alpha[y * 16 + x] = 8  # detached (no >=200 neighbor)
+                fringe_alpha[y * 16 + x] = 8
 
         layers = [
-            {"name": "BottomClipped", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},  # orphan_clipping
+            {"name": "BottomClipped", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},
             {"name": "</Layer group>", "divider": 3},
-            {"name": "ClipOverDivider", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},  # orphan_clipping
-            {"name": " ", "top": 0, "left": 0, "bottom": 4, "right": 4},  # empty_layer_name
-            {"name": "Bad/Name ", "top": 0, "left": 0, "bottom": 4, "right": 4},  # invalid_layer_name
+            {"name": "ClipOverDivider", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},
+            {"name": " ", "top": 0, "left": 0, "bottom": 4, "right": 4},
+            {"name": "Bad/Name ", "top": 0, "left": 0, "bottom": 4, "right": 4},
             {"name": "Dup", "top": 0, "left": 0, "bottom": 4, "right": 4},
-            {"name": "Dup", "top": 0, "left": 0, "bottom": 4, "right": 4},  # duplicate_layer_name
-            {"name": "EmptyBounds", "top": 0, "left": 0, "bottom": 0, "right": 0},  # empty_layer
-            {"name": "ClipOverEmpty", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},  # orphan_clipping
-            {"name": "ZeroAlpha", "top": 0, "left": 0, "bottom": 4, "right": 4, "alpha": bytes(16)},  # zero_alpha_layer
-            {"name": "ClipOverZero", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},  # orphan_clipping
-            {"name": "OutOfBounds", "top": -2, "left": 0, "bottom": 4, "right": 4},  # out_of_canvas
-            {"name": "Eye_L", "top": 0, "left": 0, "bottom": 4, "right": 4},  # unmatched_symmetry_pair
+            {"name": "Dup", "top": 0, "left": 0, "bottom": 4, "right": 4},
+            {"name": "EmptyBounds", "top": 0, "left": 0, "bottom": 0, "right": 0},
+            {"name": "ClipOverEmpty", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},
+            {"name": "ZeroAlpha", "top": 0, "left": 0, "bottom": 4, "right": 4, "alpha": bytes(16)},
+            {"name": "ClipOverZero", "top": 0, "left": 0, "bottom": 4, "right": 4, "clipping": 1},
+            {"name": "OutOfBounds", "top": -2, "left": 0, "bottom": 4, "right": 4},
+            {"name": "Eye_L", "top": 0, "left": 0, "bottom": 4, "right": 4},
             {"name": "OrphanSpecks", "top": 0, "left": 0, "bottom": 16, "right": 16, "alpha": bytes(orphan_alpha)},
             {"name": "FringeHalo", "top": 0, "left": 0, "bottom": 16, "right": 16, "alpha": bytes(fringe_alpha)},
         ]
@@ -361,25 +359,21 @@ class PsdPreflightTests(unittest.TestCase):
                 self.assertEqual(payload["errors"][0]["code"], expected_code)
 
     def test_packbits_overrun_underrun_and_zip_bomb_rejected(self) -> None:
-        # Genuine PackBits scanline overrun (row decodes 5 bytes for width 4)
         overrun_payload = struct.pack(">H", 1) + struct.pack(">H", 2) + bytes([257 - 5, 255])
         with self.assertRaises(psd_preflight.PreflightError) as cm_over:
             psd_preflight._decode_alpha_channel(memoryview(overrun_payload), 4, 1)
         self.assertEqual(cm_over.exception.code, "packbits_scanline_overrun")
 
-        # Genuine PackBits scanline underrun (row decodes 3 bytes for width 4)
         underrun_payload = struct.pack(">H", 1) + struct.pack(">H", 2) + bytes([257 - 3, 255])
         with self.assertRaises(psd_preflight.PreflightError) as cm_under:
             psd_preflight._decode_alpha_channel(memoryview(underrun_payload), 4, 1)
         self.assertEqual(cm_under.exception.code, "packbits_scanline_underrun")
 
-        # Bounded ZIP bomb rejection (compressed payload expands past w*h=16)
         zip_bomb = struct.pack(">H", 2) + zlib.compress(b"\xff" * 64)
         with self.assertRaises(psd_preflight.PreflightError) as cm_zip:
             psd_preflight._decode_alpha_channel(memoryview(zip_bomb), 4, 4)
         self.assertEqual(cm_zip.exception.code, "corrupt_zip_channel_data")
 
-        # Truncated RLE PSD returns structured error
         good = build_psd(4, 4, layers=[{"name": "L", "top": 0, "left": 0, "bottom": 4, "right": 4, "compression": 1}])
         p = self._write_psd("bad_rle.psd", good[:-5])
         res = psd_preflight.analyze_psd(p)
@@ -388,7 +382,6 @@ class PsdPreflightTests(unittest.TestCase):
 
     def test_zlib_bomb_bounded_memory_exit_2(self) -> None:
         bomb_compressed = zlib.compress(b"\xff" * 1_000_000)
-        # Build a 2x2 PSD whose alpha channel uses compression 2 with a 1MB zlib payload
         bomb_channel = struct.pack(">H", 2) + bomb_compressed
         rgb_channel = _encode_channel(b"\x80" * 4, 2, 2, 0)
 
@@ -445,7 +438,6 @@ class PsdPreflightTests(unittest.TestCase):
                 rc = psd_preflight.main([str(path)])
             return rc, json.loads(buf.getvalue())
 
-        # Regular directory passed directly as leaf target -> exit 2 (not_regular_file)
         rc_dir, out_dir = _run(real_dir)
         self.assertEqual(rc_dir, 2)
         self.assertEqual(out_dir["errors"][0]["code"], "not_regular_file")
@@ -460,30 +452,25 @@ class PsdPreflightTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.addCleanup(lambda: os.rmdir(junction_dir) if junction_dir.exists() else None)
 
-            # Positive: PSD inside workspace junction succeeds (exit 0)
             for candidate in (junction_dir / "model.psd", junction_dir / "sub" / "nested.psd"):
                 rc_ok, out_ok = _run(candidate)
                 self.assertEqual(rc_ok, 0, out_ok)
                 self.assertTrue(out_ok["ok"])
 
-            # Positive under Python 3.11 fallback (Path.is_junction absent)
             with patch.object(Path, "is_junction", None, create=True):
                 rc_311_ok, out_311_ok = _run(junction_dir / "sub" / "nested.psd")
             self.assertEqual(rc_311_ok, 0)
             self.assertTrue(out_311_ok["ok"])
 
-            # Negative: junction passed directly as leaf PSD target -> exit 2 (unsafe_path)
             rc_leaf_junc, out_leaf_junc = _run(junction_dir)
             self.assertEqual(rc_leaf_junc, 2)
             self.assertEqual(out_leaf_junc["errors"][0]["code"], "unsafe_path")
 
-            # Negative under Python 3.11 fallback (Path.is_junction absent)
             with patch.object(Path, "is_junction", None, create=True):
                 rc_311_leaf, out_311_leaf = _run(junction_dir)
             self.assertEqual(rc_311_leaf, 2)
             self.assertEqual(out_311_leaf["errors"][0]["code"], "unsafe_path")
 
-        # POSIX / privileged Windows workspace symlink & leaf symlink checks
         ws_sym = self.dir / "ws_sym"
         leaf_sym = self.dir / "sym.psd"
         broken_sym = self.dir / "broken.psd"

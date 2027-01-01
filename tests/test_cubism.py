@@ -208,7 +208,6 @@ class PlanPosesTests(unittest.TestCase):
         for angle in (-18, 26):
             self.assertGreaterEqual(sum(f["Turn"] == angle and f["Jaw"] > 0 for f in frames), 2)
 
-        # Conflicting alias + canonical role rejected
         with self.assertRaises(ValueError):
             planner.build(
                 {"bounds": {"A": [-1, 1], "B": [-1, 1]}, "defaults": {"A": 0, "B": 0}},
@@ -240,7 +239,6 @@ class PlanPosesTests(unittest.TestCase):
         for pid in bounds:
             self.assertGreaterEqual(len({f[pid] for f in frames}), 2, f"Axis {pid} was never moved")
 
-        # Fallback ParamCheek works when ParamCheekPuff is absent
         bounds.pop("ParamCheekPuff")
         defaults.pop("ParamCheekPuff")
         bounds["ParamCheek"] = [0.0, 1.0]
@@ -282,12 +280,10 @@ class PlanPosesTests(unittest.TestCase):
         self.assertIn("ParamEyeBallX", written[0])
         self.assertIn("ParamEyeLOpen", written[0])
 
-        # Refuse overwrite on existing --out by default
         with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out)]), \
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(planner.main(), 2)
 
-        # --force and -f atomically overwrite existing regular --out without leaving temp files
         out.write_text('{"stale": true}', encoding="utf-8")
         for flag in ("--force", "-f"):
             with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out), flag]), \
@@ -298,14 +294,12 @@ class PlanPosesTests(unittest.TestCase):
             self.assertIn("ParamJawOpen", overwritten[0])
         self.assertEqual([p.name for p in self.dir.glob("*.tmp")], [])
 
-        # --force refuses directory, junction, and symlink --out targets (exit 2)
         out_dir_target = self.dir / "existing_dir"
         out_dir_target.mkdir()
         with patch.object(planner.sys, "argv", ["plan_poses", str(model), "--out", str(out_dir_target), "--force"]), \
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(planner.main(), 2)
 
-        # inside() path confinement checks
         for bad_ref in ("../escape.json", r"C:\Windows\a.json", "//server/x", "CHAR.CDI3.JSON"):
             with self.assertRaises(ValueError):
                 planner.inside(self.dir, bad_ref)
@@ -325,13 +319,11 @@ class PlanPosesTests(unittest.TestCase):
             make_junction(junc, ext_dir)
             self.addCleanup(remove_junction, junc)
 
-            # Python 3.11 fallback: _is_link still detects junction when Path.is_junction is absent/False
             with patch.object(Path, "is_junction", return_value=False):
                 self.assertTrue(planner._is_link(junc))
             with patch.object(Path, "is_junction", None, create=True):
                 self.assertTrue(planner._is_link(junc))
 
-            # Positive: workspace junction parent succeeds for inventory, .model3.json, --map, --out, and --force/-f
             inv_j = planner.load_inventory(junc / "nested" / "hidden.cdi3.json")
             self.assertIn("ParamAngleX", inv_j["bounds"])
             junc_out = junc / "nested" / "out_junc.json"
@@ -353,7 +345,6 @@ class PlanPosesTests(unittest.TestCase):
                 ]), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(planner.main(), 0)
 
-            # Negative: package-internal junction in DisplayInfo rejected (native + Python 3.11 fallback)
             model = self.dir / "junc.model3.json"
             dump_json(model, {"FileReferences": {"DisplayInfo": "linked_dir/nested/hidden.cdi3.json"}})
             with self.assertRaises(ValueError):
@@ -362,7 +353,6 @@ class PlanPosesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     planner.load_inventory(model)
 
-            # Negative: direct junction passed as leaf inventory, --map, or --out (with/without --force) rejected
             with self.assertRaises(ValueError):
                 planner.load_inventory(junc)
             for argv in (
@@ -375,7 +365,6 @@ class PlanPosesTests(unittest.TestCase):
                         contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(planner.main(), 2)
 
-        # Symlink checks when OS allows unprivileged symlinks
         ws_sym = self.dir / "ws_sym"
         sym_in = self.dir / "sym_in.cdi3.json"
         sym_out = self.dir / "sym_out.json"
@@ -390,20 +379,17 @@ class PlanPosesTests(unittest.TestCase):
         except OSError:
             pass
         else:
-            # Positive workspace symlink
             with patch.object(planner.sys, "argv", [
                 "plan_poses", str(ws_sym / "nested" / "hidden.cdi3.json"),
                 "--out", str(ws_sym / "nested" / "sym_ws_out.json"),
             ]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(planner.main(), 0)
 
-            # Negative package-internal symlink
             bad_model = self.dir / "sym_pkg.model3.json"
             dump_json(bad_model, {"FileReferences": {"DisplayInfo": "pkg_sym.cdi3.json"}})
             with self.assertRaises(ValueError):
                 planner.load_inventory(bad_model)
 
-            # Negative leaf symlinks (inventory, --out, --out --force, broken --out --force)
             for argv in (
                 ["plan_poses", str(sym_in), "--out", str(self.dir / "x1.json")],
                 ["plan_poses", str(cdi), "--out", str(sym_out)],
@@ -492,7 +478,6 @@ class CubismPoseUnitTests(unittest.TestCase):
         with patch.object(client.time, "sleep"):
             report = client.run(self.api, self.path, poses, 0)
         self.assertTrue(report["restored"])
-        # target() called once at start + 3 verification points in finally (NOT per-pose)
         self.assertLessEqual(self.calls.count("GetDocuments"), 4)
 
     def test_standard_planner_and_cli_abbreviations(self):
@@ -529,7 +514,6 @@ class CubismPoseUnitTests(unittest.TestCase):
         def drifting_api(method: str, data: dict) -> dict:
             resp = self.api(method, data)
             if method == "GetParameterValues" and self.actions:
-                # Simulate slight physics drift on driven Turn and auto-blink on undriven Light
                 for row in resp["Parameters"]:
                     if row["Id"] == "Turn":
                         row["Value"] += 5e-4
@@ -537,21 +521,17 @@ class CubismPoseUnitTests(unittest.TestCase):
                         row["Value"] += 0.25
             return resp
 
-        # Fails without allow_idle_drift because Light drifted by 0.25
         with patch.object(client.time, "sleep"), self.assertRaisesRegex(client.CheckError, "tolerance"):
             client.run(drifting_api, self.path, [{"Turn": 10}], 0, tolerance=1e-3, allow_idle_drift=False)
 
-        # Passes with allow_idle_drift=True and tolerance=1e-3
         with patch.object(client.time, "sleep"):
             rep = client.run(drifting_api, self.path, [{"Turn": 10}], 0, tolerance=1e-3, allow_idle_drift=True)
         self.assertTrue(rep["restored"])
 
-        # Fails if driven Turn exceeds strict tolerance=1e-4
         with patch.object(client.time, "sleep"), self.assertRaisesRegex(client.CheckError, "tolerance"):
             client.run(drifting_api, self.path, [{"Turn": 10}], 0, tolerance=1e-4, allow_idle_drift=True)
 
     def test_timeout_and_exception_preservation_in_finally(self):
-        # 1. Timeout exceeded mid-run raises CheckError and restores
         initial = self.values.copy()
         ticks = iter([0.0, 0.0, 5.0])
         with patch.object(client.time, "sleep"), patch.object(client.time, "monotonic", side_effect=lambda: next(ticks, 10.0)):
@@ -559,7 +539,6 @@ class CubismPoseUnitTests(unittest.TestCase):
                 client.run(self.api, self.path, [{"Turn": 5}, {"Turn": -5}], 0, timeout=1.0)
         self.assertEqual(self.values, initial)
 
-        # 2. Primary exception is NOT masked if restore also fails
         self.actions.clear()
         def broken_after_write(method: str, data: dict) -> dict:
             resp = self.api(method, data)
@@ -572,7 +551,6 @@ class CubismPoseUnitTests(unittest.TestCase):
         with patch.object(client.time, "sleep"), self.assertRaisesRegex(TimeoutError, "primary read timeout"):
             client.run(broken_after_write, self.path, [{"Turn": 20}], 0)
 
-        # 3. Document change during clean restoration raises CheckError
         for switch in ("SetParameterValues", "GetParameterValues"):
             with self.subTest(switch=switch):
                 self.active = "test"
@@ -603,7 +581,6 @@ class CubismPoseUnitTests(unittest.TestCase):
         (nested / "model.cmo3").write_bytes(b"cmo3")
         (nested / "poses.json").write_text('[{"Turn": 1}]', encoding="utf-8")
 
-        # Direct regular directory rejected as poses, token_file, or model
         with self.assertRaisesRegex(client.CheckError, "regular file"):
             client.read_poses(target)
         for argv in (
@@ -620,13 +597,11 @@ class CubismPoseUnitTests(unittest.TestCase):
             junc = _MOD_JUNC
             junc_sub = junc / "unit_nested"
 
-            # Python 3.11 fallback check
             with patch.object(Path, "is_junction", return_value=False):
                 self.assertTrue(client._is_link(junc))
             with patch.object(Path, "is_junction", None, create=True):
                 self.assertTrue(client._is_link(junc))
 
-            # Positive: workspace junction parent allowed for token cache and poses
             client.save_token_cache(junc_sub / "nested" / "tok.json", "cubism", "junc-tok")
             self.assertEqual(client.load_token_cache(junc_sub / "nested" / "tok.json"), {"cubism": "junc-tok"})
             self.assertEqual(client.read_poses(junc_sub / "nested" / "poses.json"), [{"Turn": 1.0}])
@@ -634,7 +609,6 @@ class CubismPoseUnitTests(unittest.TestCase):
             with patch.object(Path, "is_junction", None, create=True):
                 self.assertEqual(client.read_poses(junc_sub / "nested" / "poses.json"), [{"Turn": 1.0}])
 
-            # Negative: direct junction as leaf token_file, model, vts target, or poses rejected
             with self.assertRaisesRegex(client.CheckError, "junction"):
                 client.save_token_cache(junc, "cubism", "abc")
             with self.assertRaisesRegex(client.CheckError, "junction"):
@@ -648,7 +622,6 @@ class CubismPoseUnitTests(unittest.TestCase):
                         contextlib.redirect_stderr(io.StringIO()):
                     self.assertEqual(client.main(), 2)
 
-        # Leaf symlink / broken symlink checks when OS supports symlinks
         ws_sym = self.dir / "ws_sym"
         sym_cmo3 = self.dir / "sym.cmo3"
         broken_cmo3 = self.dir / "broken.cmo3"
@@ -690,7 +663,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
 
         def handler(conn: socket.socket, req: bytes):
             accept = ws_accept_key(req)
-            # Send HTTP 101 + first frame in the SAME TCP packet (tests leftover buffer)
             first_frame = ws_server_frame(0x1, b"hello-leftover")
             conn.sendall(
                 (
@@ -703,7 +675,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             fin, op, msg = ws_read_client_frame(conn)
             assert fin and op == 0x1 and msg == b"ping-me"
 
-            # Fragmented response with interleaved Ping & Pong frames
             conn.sendall(ws_server_frame(0x1, b'{"part1":', fin=False))
             conn.sendall(ws_server_frame(0x9, b"hb1", fin=True))
             _, p1_op, p1_pay = ws_read_client_frame(conn)
@@ -714,7 +685,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             _, p2_op, p2_pay = ws_read_client_frame(conn)
             received_pongs.append((p2_op, p2_pay))
             conn.sendall(ws_server_frame(0x0, b'"n":2}', fin=True))
-            # Wait for client close
             try:
                 ws_read_client_frame(conn)
             except EOFError:
@@ -904,7 +874,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
                     if not vts_state["model_loaded"]:
                         resp_data = {"modelLoaded": False}
                     else:
-                        # Mix "name" and fallback "id", plus simulate auto-blink on undriven ParamEyeLOpen
                         blink_val = 0.2 if vts_state["inject_count"] > 0 else 1.0
                         resp_data = {
                             "modelLoaded": True,
@@ -960,7 +929,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             {"cubism": "keep-cub", "vts": "fresh-vts-token-777"},
         )
 
-        # Direct VTSClient APIError & modelLoaded=False handling + stale token APIError refresh
         with client.RFC6455Client("127.0.0.1", port) as ws:
             vts = client.VTSClient(ws)
             with self.assertRaisesRegex(client.CheckError, "VTS APIError \\(50\\)"):
@@ -1040,7 +1008,6 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
                     elif method == "GetCurrentModelUID":
                         rdata = {"ModelUID": "uid-junc"}
                     elif method == "GetDocuments":
-                        # Server reports canonical path while CLI passes junction path
                         rdata = {"ModelingDocuments": [{"DocumentFilePath": str(cmo3), "Views": [{"ModelUID": "uid-junc"}]}]}
                     elif method == "GetParameters":
                         rdata = {"Parameters": [{"Id": "ParamAngleX", "Min": -30.0, "Max": 30.0, "Default": 0.0}]}

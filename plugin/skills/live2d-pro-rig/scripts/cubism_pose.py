@@ -319,12 +319,12 @@ class RFC6455Client:
         total = 0
         while True:
             fin, opcode, payload = self._read_frame(deadline)
-            if opcode == 0x9:  # Ping
+            if opcode == 0x9:
                 self._send_frame(0xA, payload)
                 continue
-            if opcode == 0xA:  # Pong
+            if opcode == 0xA:
                 continue
-            if opcode == 0x8:  # Close
+            if opcode == 0x8:
                 if not self._closed:
                     try:
                         self._send_frame(0x8, b"\x03\xe8")

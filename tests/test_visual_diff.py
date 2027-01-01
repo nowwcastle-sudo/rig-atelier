@@ -171,7 +171,6 @@ class TestPngDecoder(unittest.TestCase):
                 self.assertEqual(decoded, bytes(rgba))
 
     def test_color_type_0_grayscale_and_trns(self) -> None:
-        # 1-bit gray with tRNS=0
         p1 = self.dir / "gray1.png"
         p1.write_bytes(encode_png(4, 1, 1, 0, [bytes([0b10100000])], trns=struct.pack(">H", 0)))
         _, _, rgba1 = visual_diff.decode_png_rgba(p1)
@@ -180,7 +179,6 @@ class TestPngDecoder(unittest.TestCase):
             bytes([255, 255, 255, 255, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0, 0, 0]),
         )
 
-        # 2-bit gray (0, 1, 2, 3 -> 0, 85, 170, 255)
         p2 = self.dir / "gray2.png"
         p2.write_bytes(encode_png(4, 1, 2, 0, [bytes([0b00011011])]))
         _, _, rgba2 = visual_diff.decode_png_rgba(p2)
@@ -189,13 +187,11 @@ class TestPngDecoder(unittest.TestCase):
             bytes([0, 0, 0, 255, 85, 85, 85, 255, 170, 170, 170, 255, 255, 255, 255, 255]),
         )
 
-        # 4-bit gray with tRNS=5 -> 5*17=85 transparent
         p4 = self.dir / "gray4.png"
         p4.write_bytes(encode_png(2, 1, 4, 0, [bytes([0x5F])], trns=struct.pack(">H", 5)))
         _, _, rgba4 = visual_diff.decode_png_rgba(p4)
         self.assertEqual(rgba4, bytes([85, 85, 85, 0, 255, 255, 255, 255]))
 
-        # 8-bit and 16-bit gray with tRNS
         p8 = self.dir / "gray8.png"
         p8.write_bytes(encode_png(2, 1, 8, 0, [bytes([10, 200])], trns=struct.pack(">H", 10)))
         _, _, rgba8 = visual_diff.decode_png_rgba(p8)
@@ -228,9 +224,8 @@ class TestPngDecoder(unittest.TestCase):
         self.assertEqual(rgba16, bytes([0x11, 0x22, 0x33, 255, 0x44, 0x55, 0x66, 0]))
 
     def test_color_type_3_indexed_no_index_scaling_and_trns(self) -> None:
-        # Palette entries 0..3; sub-byte indices must NOT be scaled before lookup
         plte = bytes([10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120])
-        trns = bytes([0, 128])  # idx 0 -> alpha 0, idx 1 -> alpha 128, idx 2,3 -> default 255
+        trns = bytes([0, 128])
 
         p2 = self.dir / "idx2.png"
         p2.write_bytes(encode_png(4, 1, 2, 3, [bytes([0b00011011])], plte=plte, trns=trns))
@@ -272,13 +267,11 @@ class TestPngDecoder(unittest.TestCase):
         self.assertEqual(decoded, bytes([0x12, 0x56, 0x9A, 0xDE]))
 
     def test_reject_illegal_and_bomb_pngs(self) -> None:
-        # Interlaced PNG rejected
         inter = self.dir / "interlaced.png"
         inter.write_bytes(encode_png(2, 2, 8, 6, [bytes(8), bytes(8)], interlace=1))
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(inter)
 
-        # Dimension > 16384 bomb
         dim_bomb = self.dir / "dim_bomb.png"
         dim_bomb.write_bytes(
             b"\x89PNG\r\n\x1a\n"
@@ -289,7 +282,6 @@ class TestPngDecoder(unittest.TestCase):
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(dim_bomb)
 
-        # Pixel count > 64 MP bomb (10000 x 10000 = 100 MP)
         mp_bomb = self.dir / "mp_bomb.png"
         mp_bomb.write_bytes(
             b"\x89PNG\r\n\x1a\n"
@@ -300,7 +292,6 @@ class TestPngDecoder(unittest.TestCase):
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(mp_bomb)
 
-        # Decompression bomb (declared 2x2 RGBA = 20 raw bytes, IDAT expands to 1024 bytes)
         z_bomb = self.dir / "zbomb.png"
         z_bomb.write_bytes(
             b"\x89PNG\r\n\x1a\n"
@@ -311,7 +302,6 @@ class TestPngDecoder(unittest.TestCase):
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(z_bomb)
 
-        # Multi-IDAT Z_SYNC_FLUSH bomb (chunk 1 fills expected_raw=20, chunk 2 holds 1 MB zeros)
         comp = zlib.compressobj()
         chunk1 = comp.compress(b"\x00" * 20) + comp.flush(zlib.Z_SYNC_FLUSH)
         chunk2 = comp.compress(b"\x00" * (1024 * 1024)) + comp.flush()
@@ -332,7 +322,6 @@ class TestPngDecoder(unittest.TestCase):
             tracemalloc.stop()
         self.assertLess(peak, 5 * 1024 * 1024)
 
-        # Corrupt CRC
         bad_crc = bytearray(encode_png(1, 1, 8, 6, [bytes(4)]))
         bad_crc[-1] ^= 0xFF
         corrupt = self.dir / "corrupt.png"
@@ -340,7 +329,6 @@ class TestPngDecoder(unittest.TestCase):
         with self.assertRaises(visual_diff.VisualDiffError):
             visual_diff.decode_png_rgba(corrupt)
 
-        # Illegal (color_type, bit_depth) pairs and missing PLTE / illegal tRNS
         for bad_ct, bad_bd in ((2, 4), (3, 16), (4, 4), (6, 4), (1, 8)):
             bad_hdr = self.dir / f"bad_{bad_ct}_{bad_bd}.png"
             bad_hdr.write_bytes(
@@ -388,7 +376,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         self.assertEqual(report["alpha_tears"], [])
         self.assertEqual(report["warnings"], [])
 
-        # Verify pure-stdlib metric path produces identical result
         with patch.object(visual_diff, "_np", None):
             code_std, report_std = run_main("--frames", *frames, "--strict")
         self.assertEqual(code_std, 0)
@@ -413,7 +400,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
 
     def test_jump_anomaly_diff_and_centroid(self) -> None:
         w, h = 64, 64
-        # Smooth small 1px moves, then large 25px teleport jump
         positions = [4, 5, 6, 32]
         paths = []
         for idx, x in enumerate(positions):
@@ -429,7 +415,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         self.assertEqual(rep["jump_anomalies"][0]["step"], 2)
         self.assertIn("centroid_spike", rep["jump_anomalies"][0]["reasons"])
 
-        # Pure color/diff spike without centroid shift
         colors = [(10, 10, 10, 255), (14, 14, 14, 255), (18, 18, 18, 255), (250, 250, 250, 255)]
         diff_paths = []
         for idx, col in enumerate(colors):
@@ -449,7 +434,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         n_p = self.dir / "neutral.png"
         write_rgba_png(n_p, w, h, n_buf)
 
-        # Symmetric L/R shifts
         l_buf = bytearray(n_buf)
         r_buf = bytearray(n_buf)
         draw_rect(l_buf, w, h, 2, 4, 4, 6, (200, 100, 50, 255))
@@ -464,7 +448,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         self.assertEqual(rep["symmetry"]["asymmetry_score"], 0.0)
         self.assertFalse(rep["symmetry"]["asymmetry_warning"])
 
-        # Asymmetric R shift
         r_asym = bytearray(n_buf)
         draw_rect(r_asym, w, h, 10, 4, 8, 8, (50, 220, 200, 255))
         write_rgba_png(r_p, w, h, r_asym)
@@ -473,7 +456,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         self.assertTrue(rep_asym["symmetry"]["asymmetry_warning"])
         self.assertGreater(rep_asym["symmetry"]["asymmetry_score"], 0.15)
 
-        # Zero-delta case (left == right == neutral -> denominator == 0 -> 0.0)
         write_rgba_png(l_p, w, h, n_buf)
         write_rgba_png(r_p, w, h, n_buf)
         code_zero, rep_zero = run_main("--neutral", str(n_p), "--left", str(l_p), "--right", str(r_p))
@@ -485,12 +467,10 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         w, h = 16, 16
         n_buf = make_rgba_canvas(w, h)
         draw_rect(n_buf, w, h, 2, 2, 12, 12, (200, 180, 160, 255))
-        # Pre-existing hole in neutral should NOT trigger a new tear
         draw_rect(n_buf, w, h, 4, 4, 1, 2, (0, 0, 0, 0))
         n_p = self.dir / "neutral.png"
         write_rgba_png(n_p, w, h, n_buf)
 
-        # Deformed frame creates a 1px vertical tear (4 pixels tall) at x=9, y=6..9
         f_buf = bytearray(n_buf)
         draw_rect(f_buf, w, h, 9, 6, 1, 4, (0, 0, 0, 0))
         f_p = self.dir / "deformed.png"
@@ -512,20 +492,14 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         write_rgba_png(p2, 8, 8, make_rgba_canvas(8, 8, (4, 5, 6, 255)))
         write_rgba_png(p_diff, 8, 10, make_rgba_canvas(8, 10, (1, 2, 3, 255)))
 
-        # < 2 images
         self.assertEqual(run_main("--neutral", str(p1))[0], 2)
-        # Unpaired --left / --right
         self.assertEqual(run_main("--neutral", str(p1), "--left", str(p2))[0], 2)
         self.assertEqual(run_main("--neutral", str(p1), "--right", str(p2))[0], 2)
-        # Missing neutral when --left/--right given
         self.assertEqual(run_main("--left", str(p1), "--right", str(p2))[0], 2)
-        # Mismatched dimensions
         self.assertEqual(run_main("--frames", str(p1), str(p_diff))[0], 2)
-        # Non-PNG file
         bad = self.dir / "not.png"
         bad.write_text("not a png", encoding="utf-8")
         self.assertEqual(run_main("--frames", str(p1), str(bad))[0], 2)
-        # Missing file
         self.assertEqual(run_main("--frames", str(p1), str(self.dir / "absent.png"))[0], 2)
 
     def test_workspace_junction_allowed_and_leaf_links_rejected_exit_2(self) -> None:
@@ -543,7 +517,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         write_rgba_png(left, 4, 4, make_rgba_canvas(4, 4, (150, 120, 120, 255)))
         write_rgba_png(right, 4, 4, make_rgba_canvas(4, 4, (150, 120, 120, 255)))
 
-        # Regular directory and trailing separator rejected (exit 2)
         self.assertEqual(run_main("--frames", str(p1), str(real_dir))[0], 2)
         self.assertEqual(run_main("--frames", str(p1), str(p2) + "/")[0], 2)
         self.assertEqual(run_main("--frames", str(p1), str(p2) + "\\")[0], 2)
@@ -559,7 +532,6 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stderr)
             self.addCleanup(lambda: os.rmdir(junc) if junc.exists() else None)
 
-            # Positive: frames and neutral/left/right inside workspace junction succeed (exit 0)
             code_frames, rep_frames = run_main("--frames", str(junc / "a.png"), str(junc / "sub" / "b.png"), "--strict")
             self.assertEqual(code_frames, 0, rep_frames)
             self.assertTrue(rep_frames["ok"])
@@ -573,12 +545,10 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
             self.assertEqual(code_sym_lr, 0, rep_lr)
             self.assertTrue(rep_lr["ok"])
 
-            # Python 3.11 fallback: workspace junction still allowed, direct junction still rejected
             with patch.object(Path, "is_junction", new=None, create=True):
                 self.assertEqual(run_main("--frames", str(junc / "a.png"), str(junc / "sub" / "b.png"))[0], 0)
                 self.assertEqual(run_main("--frames", str(p1), str(junc))[0], 2)
 
-            # Negative: junction passed directly as leaf frame arg (with or without trailing sep)
             self.assertEqual(run_main("--frames", str(p1), str(junc))[0], 2)
             self.assertEqual(run_main("--frames", str(p1), str(junc) + os.sep)[0], 2)
 

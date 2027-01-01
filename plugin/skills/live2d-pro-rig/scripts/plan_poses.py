@@ -373,22 +373,18 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
                 return -fraction
         return fraction
 
-    # 1. Neutral baseline
     push()
 
-    # 2. Head XYZ extremes (6)
     for axis in ("yaw", "pitch", "roll"):
         if axis in enabled:
             push(**{axis: -1.0})
             push(**{axis: 1.0})
 
-    # 3. 4 diagonal Yaw x Pitch obliques with opposing Body X/Y/Z
     if "yaw" in enabled and "pitch" in enabled:
         for y in (-1.0, 1.0):
             for p in (-1.0, 1.0):
                 push(yaw=y, pitch=p, body_x=-0.7 * y, body_y=0.7 * p, body_z=-0.7 * y * p)
 
-    # 4. Eyes & brows (6)
     if "eye_l" in enabled or "eye_r" in enabled:
         push(eye_l=excursion("eye_l", -1.0), eye_r=excursion("eye_r", -1.0))
         if "eye_l" in enabled:
@@ -401,7 +397,6 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
         if "brow_l" in enabled and "brow_r" in enabled:
             push(brow_l=excursion("brow_l", 1.0), brow_r=excursion("brow_r", -1.0))
 
-    # 5. Gaze extremes + 2 diagonal gaze-under-head-turn (6)
     if "look_x" in enabled:
         push(look_x=-1.0)
         push(look_x=1.0)
@@ -412,7 +407,6 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
         push(yaw=-0.8, look_x=1.0, look_y=0.6)
         push(yaw=0.8, look_x=-1.0, look_y=-0.6)
 
-    # 6. Mouth & VBridger ARKit probes
     if "form" in enabled or "open" in enabled:
         push(form=0.8, open=excursion("open", 0.6))
         push(form=-0.8, open=excursion("open", -1.0))
@@ -421,14 +415,12 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
     if "pucker" in enabled or "cheek" in enabled:
         push(pucker=excursion("pucker", 1.0), cheek=excursion("cheek", 1.0))
 
-    # 7. Speaking-while-turned L/R obliques
     if "yaw" in enabled and ("open" in enabled or "eye_l" in enabled or "eye_r" in enabled):
         for y in (-1.0, 1.0):
             push(yaw=y, form=0.7, open=excursion("open", 0.5))
             push(yaw=y, pitch=-0.4, open=excursion("open", 1.0),
                  eye_l=excursion("eye_l", -1.0), eye_r=excursion("eye_r", -1.0))
 
-    # 8. Partial-rig fallback: ensure every enabled axis is exercised at least once
     for role, key in enabled.items():
         if len({p[key] for p in poses}) < 2:
             push(**{role: -1.0})
@@ -437,7 +429,6 @@ def build(info: dict[str, Any], mapping: dict[str, str | None]) -> tuple[list[di
     if len(poses) < 2:
         raise ValueError("No variable axis. Check the explicit role mapping.")
 
-    # 9. Explicit trailing neutral baseline
     poses.append(poses[0].copy())
     return poses, sorted(AXES.keys() - enabled.keys())
 

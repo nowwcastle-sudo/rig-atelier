@@ -493,7 +493,6 @@ class TestSecurityPathContainment(unittest.TestCase):
         for link, _ in pairs:
             self.addCleanup(lambda p=link: os.rmdir(p) if p.exists() else None)
 
-        # Positive: ancestor workspace junction succeeds (model + .vtube.json + --before + inside())
         nested_model = junc_parent / "sub" / "avatar.model3.json"
         code_ok, out_ok, stderr_ok = run_main_capture([str(nested_model), "--before", str(nested_model)])
         self.assertEqual(code_ok, 0, out_ok)
@@ -507,7 +506,6 @@ class TestSecurityPathContainment(unittest.TestCase):
             code_311, out_311, _ = run_main_capture([str(nested_model), "--no-vts"])
             self.assertEqual(code_311, 0, out_311)
 
-        # Negative: package-internal junction rejected by inside() and audit CLI (including Python 3.11 fallback)
         with self.assertRaises(ValueError):
             audit_model.inside(self.pkg, "junc_dir/secret.png")
         with patch.object(Path, "is_junction", None, create=True):
@@ -520,7 +518,6 @@ class TestSecurityPathContainment(unittest.TestCase):
         self.assertEqual(code_int, 2)
         self.assertTrue(out_int["errors"])
 
-        # Negative: directory or junction passed directly as leaf model or --before rejected
         dir_model = self.base / "dir_as_file.model3.json"
         dir_model.mkdir()
         for bad_target in (junc_parent, junc_leaf_model, dir_model):
@@ -558,12 +555,10 @@ class TestSecurityPathContainment(unittest.TestCase):
         except OSError:
             self.skipTest("OS does not allow unprivileged symlinks")
 
-        # Positive: workspace directory symlink allowed
         code_ws, out_ws, _ = run_main_capture([str(ws_sym / "sub" / "avatar.model3.json"), "--no-vts"])
         self.assertEqual(code_ws, 0, out_ws)
         self.assertEqual(out_ws["errors"], [])
 
-        # Negative: package-internal file symlink rejected
         with self.assertRaises(ValueError):
             audit_model.inside(self.pkg, "link.png")
         bad_sym_pkg = self.pkg / "internal_sym.model3.json"
@@ -572,7 +567,6 @@ class TestSecurityPathContainment(unittest.TestCase):
         self.assertEqual(code_pkg, 2)
         self.assertTrue(out_pkg["errors"])
 
-        # Negative: valid and broken leaf symlinks rejected as model and --before
         for bad_leaf in (link_model, broken_model):
             code, out_json, stderr = run_main_capture([str(bad_leaf), "--no-vts"])
             self.assertEqual(code, 2)
