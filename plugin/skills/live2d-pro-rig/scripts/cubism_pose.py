@@ -500,20 +500,25 @@ def matches(actual: Values, expected: Values, *, tolerance: float = 1e-3) -> boo
     )
 
 
-def _resolve_state_dir(ws_dir: Path | None) -> Path | None:
+def _resolve_state_dir(ws_dir: Path | None, *, explicit: bool = False) -> Path | None:
     if ws_dir is None or not ws_dir.is_dir():
         return None
-    sdir = ws_dir / ".rig-atelier"
-    if sdir.is_dir():
-        gi = sdir / ".gitignore"
-        if not gi.exists():
-            gi.write_text(_common.GITIGNORE_BODY, encoding="utf-8")
-        return sdir
-    return _common.ensure_state_dir(ws_dir, explicit=False)
+    try:
+        sdir = ws_dir / ".rig-atelier"
+        if sdir.is_dir():
+            gi = sdir / ".gitignore"
+            if not gi.exists():
+                gi.write_text(_common.GITIGNORE_BODY, encoding="utf-8")
+            return sdir
+        return _common.ensure_state_dir(ws_dir, explicit=explicit)
+    except OSError:
+        return None
 
 
-def _write_state_json(ws_dir: Path | None, filename: str, payload: Record) -> Path | None:
-    sdir = _resolve_state_dir(ws_dir)
+def _write_state_json(
+    ws_dir: Path | None, filename: str, payload: Record, *, explicit: bool = False
+) -> Path | None:
+    sdir = _resolve_state_dir(ws_dir, explicit=explicit)
     if sdir is None:
         return None
     dest = sdir / filename
@@ -803,7 +808,7 @@ def run(
         "bounds": {k: list(v) for k, v in bounds.items()},
         "restored": False,
     }
-    backup_file = _write_state_json(ws_root, "last_pose_backup.json", backup_doc)
+    backup_file = _write_state_json(ws_root, "last_pose_backup.json", backup_doc, explicit=True)
 
     touched = False
     start = time.monotonic()
@@ -940,7 +945,7 @@ def run_vts(
         "bounds": {k: list(v) for k, v in bounds.items()},
         "restored": False,
     }
-    backup_file = _write_state_json(workspace_dir, "last_pose_backup.json", backup_doc)
+    backup_file = _write_state_json(workspace_dir, "last_pose_backup.json", backup_doc, explicit=True)
 
     touched = False
     start = time.monotonic()
@@ -1121,11 +1126,26 @@ def main() -> int:
         print("Interrupted; verify target model parameters before saving.", file=sys.stderr)
         return 130
     except CheckError as exc:
-        print(str(exc), file=sys.stderr)
+        err_msg = str(exc)
     except (OSError, ValueError, OverflowError, KeyError, TypeError, AttributeError) as exc:
-        print(f"Probe failed ({type(exc).__name__}): {exc}", file=sys.stderr)
+        err_msg = f"Probe failed ({type(exc).__name__}): {exc}"
     except Exception as exc:
-        print(f"Unexpected probe error ({type(exc).__name__}): {exc}", file=sys.stderr)
+        err_msg = f"Unexpected probe error ({type(exc).__name__}): {exc}"
+    print(
+        json.dumps(
+            {
+                "ok": False,
+                "errors": [err_msg],
+                "craft_remediation": (
+                    "Confirm the target .cmo3/VTS model is open in Modeling mode on a regular non-junction path.\n"
+                    "Run cubism_pose.py <target> --restore-from-backup if a prior live pose probe interrupted restoration."
+                ),
+            },
+            ensure_ascii=True,
+            allow_nan=False,
+        ),
+        file=sys.stderr,
+    )
     return 2
 
 

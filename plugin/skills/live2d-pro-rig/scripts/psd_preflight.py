@@ -271,7 +271,7 @@ def _analyze_alpha_and_edge(
                 )
                 if not has_core:
                     fringe_count += 1
-                else:
+                elif row[x] <= 180:
                     has_semi_edge = True
 
         if not has_semi_edge:
@@ -626,13 +626,25 @@ def analyze_psd(
         "layers": [],
     }
 
+    err_remediation = (
+        "Export an uncompressed or RLE 8-bit RGB PSD (mode 3, depth 8) on a regular non-junction file path.\n"
+        "Keep layer dimensions within the pixel budget and re-save corrupt channel or tagged blocks in Photoshop/CSP."
+    )
     if not (0 <= fringe_alpha_max < 200):
-        report["errors"].append({"code": "invalid_argument", "message": "--fringe-alpha-max must be in 0..199."})
+        report["errors"].append({
+            "code": "invalid_argument",
+            "message": "--fringe-alpha-max must be in 0..199.",
+            "craft_remediation": err_remediation,
+        })
+        report["craft_remediation"] = err_remediation
         return report
     if min_orphan_pixels < 1 or min_fringe_pixels < 1 or min_matte_pixels < 1:
-        report["errors"].append(
-            {"code": "invalid_argument", "message": "--min-orphan-pixels, --min-fringe-pixels, and --min-matte-pixels must be >= 1."}
-        )
+        report["errors"].append({
+            "code": "invalid_argument",
+            "message": "--min-orphan-pixels, --min-fringe-pixels, and --min-matte-pixels must be >= 1.",
+            "craft_remediation": err_remediation,
+        })
+        report["craft_remediation"] = err_remediation
         return report
 
     try:
@@ -643,10 +655,12 @@ def analyze_psd(
             fringe_alpha_max=fringe_alpha_max,
         )
     except PreflightError as exc:
-        report["errors"].append({"code": exc.code, "message": exc.message})
+        report["errors"].append({"code": exc.code, "message": exc.message, "craft_remediation": err_remediation})
+        report["craft_remediation"] = err_remediation
         return report
     except OSError as exc:
-        report["errors"].append({"code": "io_error", "message": f"Failed to read PSD: {exc}"})
+        report["errors"].append({"code": "io_error", "message": f"Failed to read PSD: {exc}", "craft_remediation": err_remediation})
+        report["craft_remediation"] = err_remediation
         return report
 
     report["canvas"] = [width, height]
@@ -775,7 +789,10 @@ def analyze_psd(
                         "count": matte_count,
                         "matte_kind": mkind,
                         "message": f"Layer '{name}' has {matte_count} semi-transparent {mkind} RGB matte halo pixels.",
-                        "craft_remediation": "Unpremultiply or flood foreground RGB into semi-transparent edge pixels before Cubism import.",
+                        "craft_remediation": (
+                            "Unpremultiply or flood foreground RGB into semi-transparent edge pixels before Cubism import.\n"
+                            "Avoid merging layers over white or black matte backgrounds prior to alpha masking."
+                        ),
                     }
                 )
 

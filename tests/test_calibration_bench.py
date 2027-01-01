@@ -145,10 +145,7 @@ class CalibrationClosedLoopBenchTests(unittest.TestCase):
         self.assertEqual(rep_cal["feedback"]["self_test"]["caught"], 3)
 
         sdir = self.dir / ".rig-atelier"
-        self.assertEqual(
-            (sdir / ".gitignore").read_text("utf-8"),
-            "qa_ledger.jsonl\nlast_pose_backup.json\ncubism_inventory.json\nturn_receipt.json\n*.tmp\n",
-        )
+        self.assertEqual((sdir / ".gitignore").read_text("utf-8"), "*\n")
         ledger_rows = [json.loads(line) for line in (sdir / "qa_ledger.jsonl").read_text("utf-8").splitlines()]
         self.assertEqual(len(ledger_rows), 1)
         self.assertEqual(len(ledger_rows[0]["ref_sha12"]), 12)
@@ -257,7 +254,14 @@ class CalibrationClosedLoopBenchTests(unittest.TestCase):
         sdir.mkdir()
         ledger = sdir / "qa_ledger.jsonl"
         valid_lines = [json.dumps({"ts": i, "tool": "seed"}) for i in range(505)]
-        ledger.write_text("\n".join(valid_lines) + "\n{corrupt_truncated_json\n", encoding="utf-8")
+        corrupt_tail = (
+            "\n{\"corrupt_nan\": NaN}"
+            "\n{\"corrupt_inf\": Infinity}"
+            "\n{\"corrupt_ninf\": -Infinity}"
+            "\n{\"overflow\": 1e999}"
+            "\n{corrupt_truncated_json\n"
+        )
+        ledger.write_text("\n".join(valid_lines) + corrupt_tail, encoding="utf-8")
 
         pose_str = json.dumps({"ParamAngleX": 23.5, "ParamMouthOpenY": 0.42})
         rc, rep = run_vd(
@@ -326,6 +330,71 @@ class CalibrationClosedLoopBenchTests(unittest.TestCase):
         _, rep_prof = run_vd("--frames", str(f0), str(f1), "--psd", str(psd_path), "--profile", str(prof))
         self.assertEqual(rep_prof["iod_source"], "profile")
         self.assertEqual(rep_prof["iod"], 120.0)
+
+    def test_failed_feedback_never_creates_state_dir_and_craft_remediation_and_git_clean(self) -> None:
+        import subprocess
+
+        clean_ws = self.dir / "unpolluted_ws"
+        clean_ws.mkdir()
+        fa = clean_ws / "fa.png"
+        fb = clean_ws / "fb.png"
+        write_rgba_png(fa, 128, 128, bytearray(128 * 128 * 4))
+        write_rgba_png(fb, 128, 128, bytearray(128 * 128 * 4))
+
+        rc_bad_box, rep_bad_box = run_vd(
+            "--frames", str(fa), str(fb),
+            "--record-feedback", "false_positive",
+            "--pose-id", "bad_box_case",
+            "--asymmetric-box", "not_a_box",
+        )
+        self.assertEqual(rc_bad_box, 2)
+        self.assertFalse((clean_ws / ".rig-atelier").exists())
+        self.assertEqual(len(rep_bad_box["craft_remediation"].splitlines()), 2)
+
+        rc_bad_pose, _ = run_vd(
+            "--frames", str(fa), str(fb),
+            "--record-feedback", "false_pass",
+            "--pose-id", "bad_pose_case",
+            "--pose-json", "{invalid_json",
+        )
+        self.assertEqual(rc_bad_pose, 2)
+        self.assertFalse((clean_ws / ".rig-atelier").exists())
+
+        rc_self_fail, _ = run_vd(
+            "--frames", str(fa), str(fb),
+            "--record-feedback", "false_positive",
+            "--pose-id", "blank_self_test_fail",
+        )
+        self.assertEqual(rc_self_fail, 2)
+        self.assertFalse((clean_ws / ".rig-atelier").exists())
+
+        _, rep_warn = run_vd("--frames", str(fa), str(fb))
+        self.assertTrue(rep_warn["warnings"])
+        for w_item in rep_warn["warnings"]:
+            self.assertIn("craft_remediation", w_item)
+            self.assertEqual(len(w_item["craft_remediation"].splitlines()), 2)
+
+        git_ws = self.dir / "git_user_repo"
+        git_ws.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=git_ws, check=True)
+        ga = git_ws / "n.png"
+        gb = git_ws / "m.png"
+        write_rgba_png(ga, 256, 256, build_asymmetric_character_frame(256, 256, yaw_px=0))
+        write_rgba_png(gb, 256, 256, build_asymmetric_character_frame(256, 256, yaw_px=8))
+        subprocess.run(["git", "add", "n.png", "m.png"], cwd=git_ws, check=True)
+        subprocess.run(["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "init"], cwd=git_ws, check=True)
+        rc_ok, _ = run_vd(
+            "--frames", str(ga), str(gb),
+            "--record-feedback", "true_defect",
+            "--pose-id", "git_clean_check",
+        )
+        self.assertEqual(rc_ok, 0)
+        self.assertTrue((git_ws / ".rig-atelier" / ".gitignore").is_file())
+        untracked = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=git_ws, capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(untracked, "")
 
 
 if __name__ == "__main__":

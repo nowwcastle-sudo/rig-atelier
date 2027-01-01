@@ -3,9 +3,7 @@ from __future__ import annotations
 import json, math, os, stat, sys, tempfile
 from pathlib import Path, PureWindowsPath
 from typing import Any
-
-GITIGNORE_BODY = "qa_ledger.jsonl\nlast_pose_backup.json\ncubism_inventory.json\nturn_receipt.json\n*.tmp\n"
-_DIR_CACHE: dict[Path, set[str]] = {}
+GITIGNORE_BODY, _DIR_CACHE = "*\n", {}
 def clear_dir_cache() -> None: _DIR_CACHE.clear()
 def is_junction(path: Path) -> bool:
     fn = getattr(path, "is_junction", None)
@@ -75,15 +73,18 @@ def atomic_write_json(path: Path, data: Any, *, mode: int | None = None) -> None
         if tmp is not None and not is_link_or_junction(tmp): tmp.unlink(missing_ok=True)
 def ensure_state_dir(ws_root: Path, *, explicit: bool = False) -> Path | None:
     if not explicit and os.environ.get("RIG_ATELIER_FORCE_LEDGER") != "1" and (os.environ.get("CI") == "1" or "PYTEST_CURRENT_TEST" in os.environ): return None
-    sdir = ws_root / ".rig-atelier"; sdir.mkdir(parents=True, exist_ok=True); gi = sdir / ".gitignore"
-    if not gi.exists(): gi.write_text(GITIGNORE_BODY, encoding="utf-8")
-    return sdir
+    try:
+        sdir = ws_root / ".rig-atelier"; sdir.mkdir(parents=True, exist_ok=True); gi = sdir / ".gitignore"
+        if not gi.exists(): gi.write_text(GITIGNORE_BODY, encoding="utf-8")
+        return sdir
+    except OSError:
+        if explicit: raise
+def _try_row(raw: str) -> dict[str, Any] | None:
+    try: return obj if isinstance(obj := json.loads(raw, parse_constant=finite, parse_float=finite), dict) else None
+    except ValueError: return None
 def append_ledger(ws_root: Path, record: dict[str, Any], *, explicit: bool = False, max_records: int = 500) -> Path | None:
-    if not explicit and not (ws_root / ".rig-atelier").is_dir() and os.environ.get("RIG_ATELIER_FORCE_LEDGER") != "1": return None
-    if (sdir := ensure_state_dir(ws_root, explicit=explicit)) is None or is_link_or_junction(lpath := sdir / "qa_ledger.jsonl"): return None
-    rows: list[dict[str, Any]] = []
-    for raw in (lpath.read_text("utf-8", errors="replace").splitlines() if lpath.is_file() else ()):
-        try: rows.extend([obj] if isinstance(obj := json.loads(raw), dict) else [])
-        except ValueError: continue
-    lpath.write_text("".join(json.dumps(r, ensure_ascii=True, allow_nan=False) + "\n" for r in (rows + [record])[-max_records:]), encoding="utf-8")
-    return lpath
+    if (not explicit and not (ws_root / ".rig-atelier").is_dir() and os.environ.get("RIG_ATELIER_FORCE_LEDGER") != "1") or (sdir := ensure_state_dir(ws_root, explicit=explicit)) is None or is_link_or_junction(lpath := sdir / "qa_ledger.jsonl"): return None
+    rows = [obj for raw in (lpath.read_text("utf-8", errors="replace").splitlines() if lpath.is_file() else ()) if (obj := _try_row(raw)) is not None]
+    try: lpath.write_text("".join(json.dumps(r, ensure_ascii=True, allow_nan=False) + "\n" for r in (rows + [record])[-max_records:]), encoding="utf-8"); return lpath
+    except OSError:
+        if explicit: raise

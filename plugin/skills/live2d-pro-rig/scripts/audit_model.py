@@ -217,8 +217,14 @@ def _vbridger_summary(known_ids: set[str]) -> Data:
     }
 
 
+AUDIT_ERROR_REMEDIATION = (
+    "Verify .model3.json and all referenced .moc3/texture/physics/motion paths stay case-exact inside the package root.\n"
+    "Remove symlinks/junctions inside package assets and re-export matching .moc3 + .cdi3.json from Cubism."
+)
+
+
 def _empty_report(model_name: str, errors: list[str]) -> Data:
-    return {
+    rep: Data = {
         "model": model_name,
         "errors": errors,
         "review": [],
@@ -240,6 +246,9 @@ def _empty_report(model_name: str, errors: list[str]) -> Data:
         "files": {},
         "model_sha256": None,
     }
+    if errors:
+        rep["craft_remediation"] = AUDIT_ERROR_REMEDIATION
+    return rep
 
 
 def audit(model: Path, *, use_vts: bool = True) -> Data:
@@ -684,7 +693,10 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
             "kind": "cdi3_parameter_count_mismatch",
             "cdi3_count": len(set(ids)),
             "moc3_count": moc_info["counts"]["parameters"],
-            "craft_remediation": "Re-export .moc3 and .cdi3.json together so DisplayInfo parameter IDs match compiled .moc3 parameter table.",
+            "craft_remediation": (
+                "Re-export .moc3 and .cdi3.json together so DisplayInfo parameter IDs match the compiled .moc3 table.\n"
+                "Stale .cdi3.json descriptors desynchronize parameter names and pose planning axes."
+            ),
         })
 
     moc_masks = moc_info["counts"].get("drawable_masks", 0) if moc_info is not None else 0
@@ -702,20 +714,26 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
             "kind": "clipping_mask_cap_exceeded",
             "mask_count": mask_count,
             "sdk_default_cap": SDK_CLIPPING_MASK_CAP,
-            "craft_remediation": "Merge identical mask ID lists onto shared parent parts or enable HighPrecisionMask; >36 mask permutations degrade Cubism SDK atlas subdivisions.",
+            "craft_remediation": (
+                "Merge identical mask ID lists onto shared parent parts or enable HighPrecisionMask.\n"
+                "Exceeding 36 unique mask permutations degrades Cubism SDK render-target atlas subdivisions."
+            ),
         })
     if features_53:
         review.append({
             "kind": "cubism53_runtime_incompatibility",
             "features": sorted(features_53),
-            "craft_remediation": "Bake Cubism 5.3 Offscreen Drawing and extended Blend Modes to Normal/Multiply/Additive meshes when targeting VTube Studio or legacy SDK hosts.",
+            "craft_remediation": (
+                "Bake Cubism 5.3 Offscreen Drawing and extended Blend Modes to Normal/Multiply/Additive meshes.\n"
+                "Verify target VTube Studio or Cubism SDK host version supports 5.3 runtime flags before release."
+            ),
         })
 
     known_ids = set(ids) | mentioned | vts_output_ids | {k for g in chain for k in g["outputs"]}
     phys_meta = physics.get("Meta")
     physics_fps = phys_meta.get("Fps") if isinstance(phys_meta, dict) else None
 
-    return {
+    out_doc: Data = {
         "model": model.name,
         "errors": missing,
         "review": review,
@@ -737,6 +755,9 @@ def audit(model: Path, *, use_vts: bool = True) -> Data:
         "files": hashes,
         "model_sha256": signature(model),
     }
+    if missing:
+        out_doc["craft_remediation"] = AUDIT_ERROR_REMEDIATION
+    return out_doc
 
 
 def differences(old: Data, new: Data) -> Data:
@@ -799,6 +820,8 @@ def main() -> int:
                 current["errors"].append("Baseline model has reference errors")
             current["comparison"] = differences(baseline, current)
 
+    if current["errors"]:
+        current["craft_remediation"] = AUDIT_ERROR_REMEDIATION
     print(json.dumps(current, ensure_ascii=True, allow_nan=False, indent=2))
     return 2 if current["errors"] else 0
 

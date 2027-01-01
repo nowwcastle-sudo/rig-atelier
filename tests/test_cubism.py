@@ -1281,6 +1281,66 @@ class RFC6455AndLoopbackE2ETests(unittest.TestCase):
             with self.assertRaisesRegex(client.CheckError, "p2l-player"):
                 client.render_poses_offline(cdi, poses_in, self.dir / "no_bin", renderer="p2l-player")
 
+    def test_ci_env_backup_explicit_readonly_0555_inventory_and_json_cli_errors(self):
+        ci_ws = self.dir / "ci_live_ws"
+        ci_ws.mkdir(parents=True, exist_ok=True)
+        cmo3 = (ci_ws / "ci_avatar.cmo3").resolve()
+        cmo3.write_bytes(b"cmo3")
+        vals = {"ParamAngleX": 0.0}
+
+        def api_ci(method: str, data: dict) -> dict:
+            if method == "GetCurrentEditMode":
+                return {"EditMode": "Modeling"}
+            if method == "GetCurrentModelUID":
+                return {"ModelUID": "uci"}
+            if method == "GetDocuments":
+                return {"ModelingDocuments": [{"DocumentFilePath": str(cmo3), "Views": [{"ModelUID": "uci"}]}]}
+            if method == "GetParameters":
+                return {"Parameters": [{"Id": "ParamAngleX", "Min": -30.0, "Max": 30.0, "Default": 0.0}]}
+            if method == "GetParameterValues":
+                return {"Parameters": [{"Id": "ParamAngleX", "Value": vals["ParamAngleX"]}]}
+            if method == "SetParameterValues":
+                for p in data["Parameters"]:
+                    vals[p["Id"]] = float(p["Value"])
+                return {}
+            if method == "ClearParameterValues":
+                return {}
+            raise client.CheckError(method)
+
+        with patch.dict(os.environ, {"CI": "1"}, clear=False), patch.object(client.time, "sleep"):
+            inv_only = client.run(api_ci, cmo3, [], 0.02, workspace_dir=ci_ws)
+            self.assertEqual(inv_only["parameters"], 1)
+            self.assertFalse((ci_ws / ".rig-atelier").exists())
+
+            pose_rep = client.run(api_ci, cmo3, [{"ParamAngleX": 12.0}], 0.02, workspace_dir=ci_ws)
+            self.assertTrue(pose_rep["restored"])
+            bpath = ci_ws / ".rig-atelier" / "last_pose_backup.json"
+            self.assertTrue(bpath.is_file())
+            self.assertTrue(json.loads(bpath.read_text("utf-8"))["restored"])
+
+        ro_ws = self.dir / "ro_0555_ws"
+        ro_ws.mkdir(parents=True, exist_ok=True)
+        with patch.object(Path, "mkdir", side_effect=PermissionError("0555 read-only directory")):
+            ro_rep = client.run(api_ci, cmo3, [], 0.02, workspace_dir=ro_ws)
+            self.assertEqual(ro_rep["parameters"], 1)
+
+        planner = load_script("plan_poses")
+        plan_err = io.StringIO()
+        with patch.object(planner.sys, "argv", ["plan_poses", str(self.dir / "missing_inv.json"), "--out", str(self.dir / "o.json")]), \
+                contextlib.redirect_stderr(plan_err):
+            self.assertEqual(planner.main(), 2)
+        plan_err_doc = json.loads(plan_err.getvalue())
+        self.assertFalse(plan_err_doc["ok"])
+        self.assertEqual(len(plan_err_doc["craft_remediation"].splitlines()), 2)
+
+        cub_err = io.StringIO()
+        with patch.object(client.sys, "argv", ["cubism_pose", str(self.dir / "missing_model.cmo3")]), \
+                contextlib.redirect_stderr(cub_err):
+            self.assertEqual(client.main(), 2)
+        cub_err_doc = json.loads(cub_err.getvalue())
+        self.assertFalse(cub_err_doc["ok"])
+        self.assertEqual(len(cub_err_doc["craft_remediation"].splitlines()), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

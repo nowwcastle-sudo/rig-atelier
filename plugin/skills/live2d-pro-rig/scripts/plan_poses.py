@@ -438,7 +438,21 @@ def main() -> int:
         print(f"{len(frames)} poses. Skipped roles: {', '.join(skipped) or 'none'}")
         return 0
     except (ValueError, TypeError, OSError, KeyError, OverflowError, RecursionError) as exc:
-        print(f"Failed to plan poses ({type(exc).__name__}): {exc}", file=sys.stderr)
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "errors": [f"Failed to plan poses ({type(exc).__name__}): {exc}"],
+                    "craft_remediation": (
+                        "Pass a valid cubism_pose.py inventory, .cdi3.json, or .model3.json with >= 1 variable parameter axis.\n"
+                        "Write --out to a non-symlinked regular file path (add --force to overwrite an existing file)."
+                    ),
+                },
+                ensure_ascii=True,
+                allow_nan=False,
+            ),
+            file=sys.stderr,
+        )
         return 2
 
 

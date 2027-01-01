@@ -662,6 +662,7 @@ class TestSecurityPathContainment(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertEqual(stderr, "")
             self.assertTrue(out_json["errors"])
+            self.assertEqual(len(out_json["craft_remediation"].splitlines()), 2)
 
             code_b, out_b, _ = run_main_capture([
                 str(self.pkg / "valid.model3.json"), "--no-vts", "--before", str(bad_leaf),

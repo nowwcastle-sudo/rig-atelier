@@ -612,6 +612,47 @@ class PsdPreflightTests(unittest.TestCase):
         self.assertEqual(matte_warns["SkinDarkMatte"]["matte_kind"], "dark")
         self.assertEqual(matte_warns["HairWhiteMatte"]["count"], 36)
         self.assertEqual(matte_warns["SkinDarkMatte"]["count"], 36)
+        self.assertEqual(len(matte_warns["HairWhiteMatte"]["craft_remediation"].splitlines()), 2)
+
+        hi_alpha = bytearray(w * h)
+        for y in range(4, 12):
+            for x in range(4, 12):
+                hi_alpha[y * w + x] = 255
+        for x in range(4, 12):
+            hi_alpha[3 * w + x] = 185
+        psd_hi = self._write_psd(
+            "fringe_190_parity.psd",
+            build_psd(
+                w,
+                h,
+                layers=[
+                    {
+                        "name": "Alpha185Edge",
+                        "top": 0, "left": 0, "bottom": h, "right": w,
+                        "compression": 0,
+                        "alpha": bytes(hi_alpha),
+                        "rgb": (bytes(white_bleed_r), bytes(white_bleed_g), bytes(white_bleed_b)),
+                    }
+                ],
+            ),
+        )
+        b_np_hi = io.StringIO()
+        with redirect_stdout(b_np_hi):
+            rc_np_hi = psd_preflight.main([str(psd_hi), "--fringe-alpha-max", "190"])
+        with patch.object(psd_preflight, "_np", None):
+            b_std_hi = io.StringIO()
+            with redirect_stdout(b_std_hi):
+                rc_std_hi = psd_preflight.main([str(psd_hi), "--fringe-alpha-max", "190"])
+        self.assertEqual(rc_np_hi, rc_std_hi)
+        self.assertEqual(b_np_hi.getvalue(), b_std_hi.getvalue())
+
+        b_err = io.StringIO()
+        with redirect_stdout(b_err):
+            rc_err = psd_preflight.main([str(self.dir / "nonexistent.psd")])
+        self.assertEqual(rc_err, 2)
+        err_doc = json.loads(b_err.getvalue())
+        self.assertEqual(len(err_doc["craft_remediation"].splitlines()), 2)
+        self.assertEqual(len(err_doc["errors"][0]["craft_remediation"].splitlines()), 2)
 
 
 if __name__ == "__main__":

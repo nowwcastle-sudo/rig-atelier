@@ -1011,7 +1011,14 @@ def _analyze_loaded(
                 "threshold": freeze_threshold,
             }
             frozen_frames.append(entry)
-            warnings.append({"code": "frozen_frame", **entry})
+            warnings.append({
+                "code": "frozen_frame",
+                **entry,
+                "craft_remediation": (
+                    "Verify parameter keyforms and active ArtMesh deformer bindings along this pose step.\n"
+                    "Re-export PNG frames or run cubism_pose.py --poses to confirm readback motion."
+                ),
+            })
 
     for idx in range(len(frame_entries) - 1):
         pa, ba = frame_entries[idx]
@@ -1066,7 +1073,14 @@ def _analyze_loaded(
                     "reasons": reasons,
                 }
                 jump_anomalies.append(entry)
-                warnings.append({"code": "jump_anomaly", **entry})
+                warnings.append({
+                    "code": "jump_anomaly",
+                    **entry,
+                    "craft_remediation": (
+                        "Inspect keyform interpolation curves and multi-axis corner synthesized poses for sudden vertex pops.\n"
+                        "Smooth intermediate deformer divisions or adjust --jump-factor if motion is intentional."
+                    ),
+                })
 
     patched_eye = (
         _detect_patched_eye(neutral_ref[1], width, height, x_mid, rois, asym_boxes)
@@ -1103,9 +1117,20 @@ def _analyze_loaded(
                     "code": "core_asymmetry_exceeded",
                     "core_asymmetry_score": round(core_asym_val, 6),
                     "ceiling": round(core_ceil, 6),
+                    "craft_remediation": (
+                        "Mirror-copy deformer weights across x_mid on core facial meshes (eyes, mouth, jaw).\n"
+                        "Core facial ROIs are locked (<= 0.18); balance uneven L/R keyform magnitudes in Cubism."
+                    ),
                 })
         if asym_warn:
-            warnings.append({"code": "asymmetry_warning", **symmetry_report})
+            warnings.append({
+                "code": "asymmetry_warning",
+                **symmetry_report,
+                "craft_remediation": (
+                    "Balance L/R keyform magnitudes around x_mid or mask intentional outer asymmetrical parts.\n"
+                    "Run visual_diff.py --record-feedback false_positive --asymmetric-box x0,y0,x1,y1 for side-hair/props."
+                ),
+            })
         for rkey, rceil in (("eye", 0.025), ("mouth", 0.035), ("jaw", 0.045)):
             dval = sym_drifts.get(rkey, 0.0)
             measured_drifts[rkey] = max(measured_drifts[rkey], dval)
@@ -1116,6 +1141,10 @@ def _analyze_loaded(
                     "mode": "symmetry",
                     "drift_iod": round(dval, 6),
                     "ceiling_iod": rceil,
+                    "craft_remediation": (
+                        "Anchor eye/mouth/jaw parent warp deformers to the head surface within IOD drift ceilings.\n"
+                        "Check 4-corner (AngleX x AngleY) synthesized keyforms for sliding facial layers."
+                    ),
                 })
 
     if rois:
@@ -1138,6 +1167,10 @@ def _analyze_loaded(
                     "eye_left_max_diff": round(max_el, 6),
                     "eye_right_max_diff": round(max_er, 6),
                     "threshold": freeze_threshold,
+                    "craft_remediation": (
+                        "Check ParamEyeLOpen/ParamEyeROpen binding parity; one eye ROI remained static while the opposite moved.\n"
+                        "If the character wears an eyepatch, declare its bounding box via --asymmetric-box."
+                    ),
                 })
 
         if len(frame_entries) >= 3:
@@ -1175,6 +1208,10 @@ def _analyze_loaded(
                             "step": idx,
                             "drift_iod": round(s_iod, 6),
                             "ceiling_iod": ceil_iod,
+                            "craft_remediation": (
+                                "Anchor eye/mouth/jaw parent warp deformers to the head surface within IOD drift ceilings.\n"
+                                "Check 4-corner (AngleX x AngleY) synthesized keyforms for sliding facial layers."
+                            ),
                         })
 
     if neutral_ref is not None:
@@ -1199,7 +1236,14 @@ def _analyze_loaded(
                     "threshold": tear_min_pixels,
                 }
                 alpha_tears.append(entry)
-                warnings.append({"code": "alpha_tear", **entry})
+                warnings.append({
+                    "code": "alpha_tear",
+                    **entry,
+                    "craft_remediation": (
+                        "Extend under-layer skin/sclera overlap bleed or seal lip/eyelid seam vertices on form x open extremes.\n"
+                        "Confirm clipping-mask base meshes fully cover exposed gaps across head turns."
+                    ),
+                })
 
     facial_summary: dict[str, Any] | None = None
     if rois:
@@ -1473,9 +1517,7 @@ def _record_feedback_and_save_profile(
             raise VisualDiffError(f"Symlink or junction profile output target is not allowed: {prof_path}")
         ws_root = prof_path.resolve().parent.parent if prof_path.parent.name == ".rig-atelier" else prof_path.resolve().parent
     else:
-        sdir = _common.ensure_state_dir(ws_root, explicit=True)
-        assert sdir is not None
-        prof_path = sdir / "qa_profile.json"
+        prof_path = ws_root / ".rig-atelier" / "qa_profile.json"
 
     existing: dict[str, Any] = {}
     if os.path.lexists(prof_path):
@@ -1675,6 +1717,10 @@ def main(argv: list[str] | None = None) -> int:
             "alpha_tears": [],
             "warnings": [],
             "errors": [str(exc)],
+            "craft_remediation": (
+                "Supply >= 2 valid 8/16-bit PNGs with identical canvas dimensions and finite threshold flags.\n"
+                "Use non-symlinked profile paths and ensure qa_profile.json passes the 3/3 synthetic defect self-test."
+            ),
         }
         print(json.dumps(err_report, ensure_ascii=True, allow_nan=False, indent=2))
         return 2

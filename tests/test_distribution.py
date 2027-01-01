@@ -251,6 +251,8 @@ class Distribution(unittest.TestCase):
             {"_common.py", "psd_preflight.py", "audit_model.py", "plan_poses.py", "cubism_pose.py", "visual_diff.py"},
         )
         self.assertLessEqual(len((SKILL / "scripts/_common.py").read_text("utf-8").splitlines()), 90)
+        self.assertLessEqual(len((PLUGIN / "hooks/hook_guard.py").read_text("utf-8").splitlines()), 70)
+        self.assertTrue((PLUGIN / "hooks/_guard_core.py").is_file())
         self.assertTrue((SKILL / "agents/openai.yaml").is_file())
 
     def test_python_comment_hygiene(self) -> None:
