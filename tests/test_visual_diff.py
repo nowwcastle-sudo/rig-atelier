@@ -381,6 +381,30 @@ class TestVisualDiffMetricsAndCLI(unittest.TestCase):
         self.assertEqual(code_std, 0)
         self.assertEqual(report_std, report)
 
+    def test_large_sequence_disk_buffer_matches_memory_and_profile_thresholds(self) -> None:
+        frames = []
+        for i in range(4):
+            w = h = 32
+            buf = make_rgba_canvas(w, h)
+            draw_rect(buf, w, h, 4 + i * 2, 8, 10, 10, (180, 90, 60, 255))
+            p = self.dir / f"mapped{i}.png"
+            write_rgba_png(p, w, h, buf)
+            frames.append(str(p))
+        with patch.object(visual_diff, "_np", None):
+            expected = run_main("--frames", *frames, "--strict")
+            with patch.object(visual_diff, "MAX_RESIDENT_RGBA_BYTES", 1):
+                self.assertEqual(run_main("--frames", *frames, "--strict"), expected)
+                with patch.object(visual_diff.shutil, "disk_usage") as usage:
+                    usage.return_value.free = 0
+                    code, _ = run_main("--frames", *frames, "--strict")
+                    self.assertEqual(code, 2)
+        for field, invalid in (("tear_min_pixels", 0), ("freeze_threshold", -1),
+                               ("jump_factor", 0), ("asymmetry_threshold", -0.1)):
+            prof = self.dir / "profile.json"
+            prof.write_text(json.dumps({field: invalid}), encoding="utf-8")
+            code, _ = run_main("--frames", *frames, "--profile", str(prof))
+            self.assertEqual(code, 2, field)
+
     def test_frozen_frames_and_strict_exit_1(self) -> None:
         w, h = 16, 16
         buf0 = make_rgba_canvas(w, h)

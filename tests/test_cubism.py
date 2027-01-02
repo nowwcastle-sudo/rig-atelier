@@ -319,7 +319,7 @@ class PlanPosesTests(unittest.TestCase):
             make_junction(junc, ext_dir)
             self.addCleanup(remove_junction, junc)
 
-            with patch.object(Path, "is_junction", return_value=False):
+            with patch.object(Path, "is_junction", return_value=False, create=True):
                 self.assertTrue(planner._is_link(junc))
             with patch.object(Path, "is_junction", None, create=True):
                 self.assertTrue(planner._is_link(junc))
@@ -622,7 +622,7 @@ class CubismPoseUnitTests(unittest.TestCase):
             junc = _MOD_JUNC
             junc_sub = junc / "unit_nested"
 
-            with patch.object(Path, "is_junction", return_value=False):
+            with patch.object(Path, "is_junction", return_value=False, create=True):
                 self.assertTrue(client._is_link(junc))
             with patch.object(Path, "is_junction", None, create=True):
                 self.assertTrue(client._is_link(junc))

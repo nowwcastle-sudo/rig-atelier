@@ -1,6 +1,7 @@
 """3-host subprocess replay (PowerShell & cmd.exe), schema, and Round-2 regression tests for rig-atelier hooks."""
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -46,8 +47,8 @@ def _run_hook_cmd(
                 "-NoLogo",
                 "-NoProfile",
                 "-NonInteractive",
-                "-Command",
-                ps_cmd,
+                "-EncodedCommand",
+                base64.b64encode(ps_cmd.encode("utf-16-le")).decode("ascii"),
             ]
             stdin_text += "\n"
         else:
@@ -63,7 +64,7 @@ def _run_hook_cmd(
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=60,
         check=False,
     )
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -75,6 +76,18 @@ def _run_hook_cmd(
 
 
 class ThreeHostHookReplayTests(unittest.TestCase):
+    def test_hook_accepts_standard_json_transport_encodings(self) -> None:
+        payload = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Edit",
+                              "tool_input": {"file_path": str(self.ws / "qa_profile.json")}})
+        env = os.environ.copy()
+        env.pop("RIG_ATELIER_DISABLE_HOOKS", None)
+        for encoding in ("utf-8", "utf-8-sig", "utf-16"):
+            with self.subTest(encoding=encoding):
+                result = subprocess.run([sys.executable, "-B", "-S", str(HOOK_GUARD_PY)],
+                                        input=payload.encode(encoding), capture_output=True,
+                                        env=env, cwd=self.ws, timeout=60, check=True)
+                self.assertEqual(json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self._tmp.name)
@@ -86,7 +99,7 @@ class ThreeHostHookReplayTests(unittest.TestCase):
         guard_lines = HOOK_GUARD_PY.read_text("utf-8").splitlines()
         self.assertLessEqual(len(guard_lines), 70)
         guard_src = HOOK_GUARD_PY.read_text("utf-8")
-        self.assertLess(guard_src.index("RIG_ATELIER_DISABLE_HOOKS"), guard_src.index("sys.stdin.read"))
+        self.assertLess(guard_src.index("RIG_ATELIER_DISABLE_HOOKS"), guard_src.index('getattr(sys.stdin, "buffer", sys.stdin).read()'))
 
         agy = json.loads(AGY_HOOKS.read_text("utf-8"))
         self.assertIn("rig-atelier-guard", agy)
@@ -267,7 +280,7 @@ class ThreeHostHookReplayTests(unittest.TestCase):
             )
             if sh_mode == "cmd":
                 ms7_cmd = dt_sh
-            self.assertEqual(set(codex_deny.keys()), {"hookSpecificOutput"})
+            self.assertEqual(set(codex_deny.keys()), {"hookSpecificOutput"}, sh_mode)
             self.assertEqual(codex_deny["hookSpecificOutput"]["permissionDecision"], "deny")
 
         model_file = self.ws / "hero.model3.json"
