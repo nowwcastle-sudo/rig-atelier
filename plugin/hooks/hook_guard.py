@@ -16,7 +16,8 @@ def main() -> int:
         sys.stdout.flush()
         return 0
     try:
-        raw = sys.stdin.read()
+        # Decode JSON bytes directly so UTF BOMs from shell transports are handled.
+        raw = getattr(sys.stdin, "buffer", sys.stdin).read()
         payload = json.loads(raw) if raw.strip() else {}
     except (OSError, ValueError):
         return _out({})
