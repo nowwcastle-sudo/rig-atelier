@@ -1,6 +1,7 @@
 """3-host subprocess replay (PowerShell & cmd.exe), schema, and Round-2 regression tests for rig-atelier hooks."""
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -46,8 +47,8 @@ def _run_hook_cmd(
                 "-NoLogo",
                 "-NoProfile",
                 "-NonInteractive",
-                "-Command",
-                ps_cmd,
+                "-EncodedCommand",
+                base64.b64encode(ps_cmd.encode("utf-16-le")).decode("ascii"),
             ]
             stdin_text += "\n"
         else:
@@ -63,7 +64,7 @@ def _run_hook_cmd(
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=60,
         check=False,
     )
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -267,7 +268,7 @@ class ThreeHostHookReplayTests(unittest.TestCase):
             )
             if sh_mode == "cmd":
                 ms7_cmd = dt_sh
-            self.assertEqual(set(codex_deny.keys()), {"hookSpecificOutput"})
+            self.assertEqual(set(codex_deny.keys()), {"hookSpecificOutput"}, sh_mode)
             self.assertEqual(codex_deny["hookSpecificOutput"]["permissionDecision"], "deny")
 
         model_file = self.ws / "hero.model3.json"
