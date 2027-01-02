@@ -5,13 +5,17 @@ import argparse
 import hashlib
 import json
 import math
+import mmap
 import os
 import re
+import shutil
 import stat
 import struct
 import sys
 import time
+import tempfile
 import zlib
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +32,9 @@ except ImportError:  # pragma: no cover - optional acceleration only
 MAX_PNG_BYTES = 100 * 1024 * 1024
 MAX_PNG_DIM = 16384
 MAX_PNG_PIXELS = 67_108_864
+# Preserve original pixels without keeping entire long sequences on the Python heap.
+MAX_RESIDENT_RGBA_BYTES = 256 * 1024 * 1024
+RGBA_DISK_RESERVE_BYTES = 64 * 1024 * 1024
 MIN_JUMP_DIFF = 0.02
 MIN_CENTROID_PX = 4.0
 CORE_ASYMMETRY_CEILING = 0.18
@@ -979,14 +986,28 @@ def _analyze_loaded(
     force_rois: bool = False,
 ) -> dict[str, Any]:
     if profile:
-        if isinstance(profile.get("tear_min_pixels"), int):
-            tear_min_pixels = profile["tear_min_pixels"]
-        if isinstance(profile.get("freeze_threshold"), (int, float)) and math.isfinite(profile["freeze_threshold"]):
-            freeze_threshold = float(profile["freeze_threshold"])
-        if isinstance(profile.get("jump_factor"), (int, float)) and math.isfinite(profile["jump_factor"]):
-            jump_factor = float(profile["jump_factor"])
-        if isinstance(profile.get("asymmetry_threshold"), (int, float)) and math.isfinite(profile["asymmetry_threshold"]):
-            asymmetry_threshold = float(profile["asymmetry_threshold"])
+        thresholds = {
+            "tear_min_pixels": tear_min_pixels,
+            "freeze_threshold": freeze_threshold,
+            "jump_factor": jump_factor,
+            "asymmetry_threshold": asymmetry_threshold,
+        }
+        for key in thresholds:
+            if key in profile:
+                thresholds[key] = profile[key]
+        tear_min_pixels = thresholds["tear_min_pixels"]
+        freeze_threshold = thresholds["freeze_threshold"]
+        jump_factor = thresholds["jump_factor"]
+        asymmetry_threshold = thresholds["asymmetry_threshold"]
+    if type(tear_min_pixels) is not int or tear_min_pixels < 1:
+        raise VisualDiffError("tear_min_pixels must be an integer >= 1")
+    for key, value, strictly_positive in (
+        ("freeze_threshold", freeze_threshold, False),
+        ("jump_factor", jump_factor, True),
+        ("asymmetry_threshold", asymmetry_threshold, False),
+    ):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or (strictly_positive and value == 0):
+            raise VisualDiffError(f"{key} must be finite and {'> 0' if strictly_positive else '>= 0'}")
 
     iod, iod_source, x_mid, rois, asym_boxes = _resolve_anatomy(
         width,
@@ -1424,68 +1445,88 @@ def analyze(
     if left is not None and neutral is None and not frame_list:
         raise VisualDiffError("A neutral reference (--neutral or --frames[0]) is required with --left/--right")
 
-    dims: tuple[int, int] | None = None
+    with ExitStack() as resources:
+        dims: tuple[int, int] | None = None
+        checked_spool_space = False
 
-    def load_image(role: str, raw_path: str | Path) -> tuple[str, bytes]:
-        nonlocal dims
-        w, h, rgba = decode_png_rgba(raw_path)
-        if dims is None:
-            dims = (w, h)
-        elif (w, h) != dims:
-            raise VisualDiffError(
-                f"Dimension mismatch for {role} ({raw_path}): {w}x{h} != {dims[0]}x{dims[1]}"
-            )
-        return str(raw_path), rgba
+        def load_image(role: str, raw_path: str | Path) -> tuple[str, bytes]:
+            nonlocal dims, checked_spool_space
+            w, h, rgba = decode_png_rgba(raw_path)
+            if dims is None:
+                dims = (w, h)
+            elif (w, h) != dims:
+                raise VisualDiffError(
+                    f"Dimension mismatch for {role} ({raw_path}): {w}x{h} != {dims[0]}x{dims[1]}"
+                )
+            if total_inputs * len(rgba) > MAX_RESIDENT_RGBA_BYTES:
+                # Check storage once, before allocating the first mapped frame.
+                try:
+                    if not checked_spool_space:
+                        need = total_inputs * len(rgba) + RGBA_DISK_RESERVE_BYTES
+                        if shutil.disk_usage(tempfile.gettempdir()).free < need:
+                            raise VisualDiffError("Not enough temporary storage for the decoded frame sequence")
+                        checked_spool_space = True
+                    # Mapping keeps exact pixels available without copying the entire sequence to the heap.
+                    tmp = resources.enter_context(tempfile.TemporaryFile())
+                    tmp.write(rgba)
+                    tmp.flush()
+                    mapped = resources.enter_context(mmap.mmap(tmp.fileno(), 0, access=mmap.ACCESS_READ))
+                    view = memoryview(mapped)
+                    resources.callback(view.release)
+                    return str(raw_path), view
+                except OSError as exc:
+                    raise VisualDiffError("Could not allocate temporary decoded-frame storage") from exc
+            return str(raw_path), rgba
 
-    neutral_entry: tuple[str, bytes] | None = (
-        load_image("neutral", neutral) if neutral is not None else None
-    )
-    left_entry: tuple[str, bytes] | None = (
-        load_image("left", left) if left is not None else None
-    )
-    right_entry: tuple[str, bytes] | None = (
-        load_image("right", right) if right is not None else None
-    )
-    frame_entries: list[tuple[str, bytes]] = [
-        load_image(f"frame[{idx}]", fp) for idx, fp in enumerate(frame_list)
-    ]
+        neutral_entry: tuple[str, bytes] | None = (
+            load_image("neutral", neutral) if neutral is not None else None
+        )
+        left_entry: tuple[str, bytes] | None = (
+            load_image("left", left) if left is not None else None
+        )
+        right_entry: tuple[str, bytes] | None = (
+            load_image("right", right) if right is not None else None
+        )
+        frame_entries: list[tuple[str, bytes]] = [
+            load_image(f"frame[{idx}]", fp) for idx, fp in enumerate(frame_list)
+        ]
 
-    assert dims is not None
-    width, height = dims
+        assert dims is not None
+        width, height = dims
 
-    ref_path_str = neutral_entry[0] if neutral_entry is not None else frame_entries[0][0]
-    ws_root = Path(ref_path_str).resolve().parent
+        ref_path_str = neutral_entry[0] if neutral_entry is not None else frame_entries[0][0]
+        ws_root = Path(ref_path_str).resolve().parent
 
-    profile_doc: dict[str, Any] | None = None
-    if not no_profile:
-        if isinstance(profile, dict):
-            profile_doc = profile
-        elif profile is not None:
-            profile_doc = _load_profile_json(Path(profile))
-        else:
-            auto_prof = ws_root / ".rig-atelier" / "qa_profile.json"
-            if auto_prof.is_file() and not _common.is_link_or_junction(auto_prof):
-                profile_doc = _load_profile_json(auto_prof)
+        profile_doc: dict[str, Any] | None = None
+        if not no_profile:
+            if isinstance(profile, dict):
+                profile_doc = profile
+            elif profile is not None:
+                profile_doc = _load_profile_json(Path(profile))
+            else:
+                auto_prof = ws_root / ".rig-atelier" / "qa_profile.json"
+                if auto_prof.is_file() and not _common.is_link_or_junction(auto_prof):
+                    profile_doc = _load_profile_json(auto_prof)
 
-    psd_info = _extract_psd_anatomy(Path(psd), width, height) if psd is not None else None
+        psd_info = _extract_psd_anatomy(Path(psd), width, height) if psd is not None else None
 
-    return _analyze_loaded(
-        width=width,
-        height=height,
-        total_inputs=total_inputs,
-        neutral_entry=neutral_entry,
-        left_entry=left_entry,
-        right_entry=right_entry,
-        frame_entries=frame_entries,
-        alpha_threshold=alpha_threshold,
-        freeze_threshold=freeze_threshold,
-        jump_factor=jump_factor,
-        asymmetry_threshold=asymmetry_threshold,
-        tear_min_pixels=tear_min_pixels,
-        profile=profile_doc,
-        psd_info=psd_info,
-        force_rois=bool(profile_doc is not None or psd_info is not None),
-    )
+        return _analyze_loaded(
+            width=width,
+            height=height,
+            total_inputs=total_inputs,
+            neutral_entry=neutral_entry,
+            left_entry=left_entry,
+            right_entry=right_entry,
+            frame_entries=frame_entries,
+            alpha_threshold=alpha_threshold,
+            freeze_threshold=freeze_threshold,
+            jump_factor=jump_factor,
+            asymmetry_threshold=asymmetry_threshold,
+            tear_min_pixels=tear_min_pixels,
+            profile=profile_doc,
+            psd_info=psd_info,
+            force_rois=bool(profile_doc is not None or psd_info is not None),
+        )
 
 
 def _rel_posix(path: Path, base: Path) -> str:
